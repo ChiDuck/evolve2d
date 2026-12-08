@@ -7,18 +7,58 @@ import { DioramaCanvas } from './DioramaCanvas.jsx';
 import { PrehistoricPanel } from './PrehistoricPanel.jsx';
 import { LogPanel } from './LogPanel.jsx';
 import { SaveModal } from './SaveModal.jsx';
+import { DevModePanel } from './DevModePanel.jsx';
 
-export function App({
-    initialState = liveState,
-    actions = {},
-}) {
+export function App({ initialState = liveState, actions = {}, devMode = false, devActions = {} }) {
     const [, setTick] = useState(0);
     const [activeTab, setActiveTab] = useState('evolution');
     const [saveOpen, setSaveOpen] = useState(false);
+    const [devOpen, setDevOpen] = useState(false);
+    const [toastMsg, setToastMsg] = useState(null);
 
     useEffect(() => {
         return subscribeState(() => setTick((n) => n + 1));
     }, []);
+
+    function showToast(msg) {
+        setToastMsg(msg);
+    }
+
+    useEffect(() => {
+        if (!toastMsg) return;
+        const id = setTimeout(() => setToastMsg(null), 2200);
+        return () => clearTimeout(id);
+    }, [toastMsg]);
+
+    // Global keyboard shortcuts (disabled while typing in inputs/textareas)
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        function onKeyDown(e) {
+            const tag = e.target?.tagName;
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || e.metaKey || e.ctrlKey || e.altKey) {
+                return;
+            }
+            const key = e.key.toLowerCase();
+            if (key === 'r') {
+                e.preventDefault();
+                actions.onGatherRna?.();
+            } else if (key === 'f') {
+                e.preventDefault();
+                actions.onFormDna?.();
+            } else if (e.code === 'Space') {
+                e.preventDefault();
+                actions.onTogglePause?.();
+            } else if (key === '1') {
+                actions.onSetDioramaMode?.('split');
+            } else if (key === '2') {
+                actions.onSetDioramaMode?.('strip');
+            } else if (key === '3') {
+                actions.onSetDioramaMode?.('expanded');
+            }
+        }
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [actions]);
 
     const current = initialState === liveState ? liveState : initialState;
     const lang = current.settings.lang;
@@ -33,6 +73,9 @@ export function App({
         <div class="min-h-screen flex flex-col bg-[#1d2021] text-[#ebdbb2]">
             <TopBar
                 state={current}
+                devMode={devMode}
+                devOpen={devOpen}
+                onToggleDev={() => setDevOpen((v) => !v)}
                 onTogglePause={() => actions.onTogglePause?.()}
                 onToggleAccelerated={() => actions.onToggleAccelerated?.()}
                 onSetLang={(l) => actions.onSetLang?.(l)}
@@ -46,11 +89,12 @@ export function App({
             <main class={`flex-1 max-w-[1600px] w-full mx-auto p-2.5 sm:p-3 ${gridLayout}`}>
                 <div class={mode === 'split' ? 'lg:col-span-7 xl:col-span-8 flex flex-col gap-2' : 'w-full'}>
                     <DioramaCanvas
+                        state={current}
                         getState={() => current}
                         mode={mode}
                         lang={lang}
-                        onGatherRna={() => actions.onGatherRna?.() || false}
-                        onFormDna={() => actions.onFormDna?.() || false}
+                        onGatherRna={(count = 1) => actions.onGatherRna?.(count) || 0}
+                        onFormDna={(count = 1) => actions.onFormDna?.(count) || 0}
                     />
                 </div>
 
@@ -77,6 +121,11 @@ export function App({
                             }`}
                         >
                             📜 {loc('ui_log_tab', null, lang)}
+                            {current.log.length > 0 && (
+                                <span class="ml-1.5 text-[10px] font-mono-num px-1.5 py-0.2 rounded-full bg-[#3c3836] text-[#a89984]">
+                                    {current.log.length}
+                                </span>
+                            )}
                         </button>
                     </nav>
 
@@ -100,11 +149,34 @@ export function App({
                 <SaveModal
                     lang={lang}
                     onClose={() => setSaveOpen(false)}
-                    onSaveNow={() => actions.onSaveNow?.()}
+                    onSaveNow={() => {
+                        actions.onSaveNow?.();
+                        showToast(loc('ui_saved_toast', null, lang));
+                    }}
                     onExport={() => actions.onExport?.() || ''}
-                    onImport={(raw) => actions.onImport?.(raw)}
+                    onImport={(raw) => {
+                        actions.onImport?.(raw);
+                        showToast(loc('ui_import_ok', null, lang));
+                    }}
                     onHardReset={() => actions.onHardReset?.()}
                 />
+            )}
+
+            {devMode && devOpen && (
+                <DevModePanel
+                    state={current}
+                    devActions={devActions}
+                    onHardReset={() => actions.onHardReset?.()}
+                    onClose={() => setDevOpen(false)}
+                />
+            )}
+
+            {toastMsg && (
+                <div class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none toast-pop">
+                    <div class="bg-[#282828]/95 border border-[#b8bb26] text-[#fbf1c7] text-xs font-bold px-4 py-2 rounded-xl shadow-2xl">
+                        {toastMsg}
+                    </div>
+                </div>
             )}
         </div>
     );

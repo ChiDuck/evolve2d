@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { createPrehistoricDiorama } from '../world/prehistoric/diorama.js';
 import { loc } from '../i18n/index.js';
 
-export function DioramaCanvas({ getState, mode, lang, onGatherRna, onFormDna }) {
+export function DioramaCanvas({ state, getState, mode, lang, onGatherRna, onFormDna }) {
     const canvasRef = useRef(null);
     const dioramaRef = useRef(null);
 
@@ -42,15 +42,43 @@ export function DioramaCanvas({ getState, mode, lang, onGatherRna, onFormDna }) 
                 ? 'h-[62vh] min-h-[360px]'
                 : 'h-[44vh] lg:h-[66vh] min-h-[280px]';
 
+    const anatomyChips = [
+        ['Mem', state?.evolution?.membrane?.count || 0, '#83a598'],
+        ['Org', state?.evolution?.organelles?.count || 0, '#8ec07c'],
+        ['Nuc', state?.evolution?.nucleus?.count || 0, '#d3869b'],
+        ['Mito', state?.evolution?.mitochondria?.count || 0, '#fe8019'],
+    ].filter(([, count]) => count > 0);
+
     return (
         <div
-            class={`relative w-full ${heightClass} rounded-2xl overflow-hidden border-2 border-[#3c3836] bg-[#141617] shadow-2xl transition-[height] duration-200`}
+            class={`relative w-full ${heightClass} rounded-2xl overflow-hidden border-2 border-[#3c3836] bg-[#0d1011] shadow-2xl transition-[height] duration-200`}
         >
             <canvas ref={canvasRef} id="game-canvas" />
-            {mode !== 'strip' && (
-                <div class="pointer-events-none absolute bottom-2.5 right-2.5 bg-[#1d2021]/80 backdrop-blur-sm px-2.5 py-1 rounded-lg text-[11px] text-[#a89984] border border-[#3c3836]">
-                    {loc('ui_diorama_hint', null, lang)}
+
+            {anatomyChips.length > 0 && (
+                <div class="pointer-events-none absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5">
+                    {anatomyChips.map(([label, count, color]) => (
+                        <span
+                            key={label}
+                            class="bg-[#1d2021]/80 backdrop-blur-sm border border-[#3c3836] rounded-lg px-2 py-0.5 text-[10px] font-mono-num font-bold flex items-center gap-1"
+                            style={{ color }}
+                        >
+                            <span>{label}</span>
+                            <span class="text-[#fbf1c7]">{count}</span>
+                        </span>
+                    ))}
                 </div>
+            )}
+
+            {mode !== 'strip' && (
+                <>
+                    <div class="pointer-events-none hidden sm:block absolute bottom-2.5 left-2.5 bg-[#1d2021]/75 backdrop-blur-sm px-2.5 py-1 rounded-lg text-[10px] font-mono-num text-[#a89984] border border-[#3c3836]">
+                        {loc('ui_shortcuts_hint', null, lang)}
+                    </div>
+                    <div class="pointer-events-none absolute bottom-2.5 right-2.5 bg-[#1d2021]/80 backdrop-blur-sm px-2.5 py-1 rounded-lg text-[11px] text-[#a89984] border border-[#3c3836]">
+                        {loc('ui_diorama_hint', null, lang)}
+                    </div>
+                </>
             )}
         </div>
     );

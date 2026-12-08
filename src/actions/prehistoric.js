@@ -9,22 +9,22 @@ import { GENUS_DEF, SPECIES_DEF } from '../data/species.js';
 import { loc } from '../i18n/index.js';
 import { AudioFX } from '../audio/audioFx.js';
 
-export function cmdGatherRna() {
-    const ok = gatherRnaCanonical(state);
-    if (ok) {
+export function cmdGatherRna(count = 1) {
+    const gained = gatherRnaCanonical(state, count);
+    if (gained > 0) {
         if (state.settings.sound) AudioFX.playPickup('C5');
         notifyState();
     }
-    return ok;
+    return gained;
 }
 
-export function cmdFormDna() {
-    const ok = formDnaCanonical(state);
-    if (ok) {
+export function cmdFormDna(count = 1) {
+    const formed = formDnaCanonical(state, count);
+    if (formed > 0) {
         if (state.settings.sound) AudioFX.playPickup('E5');
         notifyState();
     }
-    return ok;
+    return formed;
 }
 
 export function cmdBuyEvolution(actionId, rng = Math.random) {

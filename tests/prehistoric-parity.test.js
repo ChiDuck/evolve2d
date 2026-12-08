@@ -54,14 +54,14 @@ describe('Prehistoric 1:1 Canonical Parity (Issue 04)', () => {
     it('matches exact sequential unlock thresholds and fastLoop rates', () => {
         const s = createFreshState(0);
 
-        expect(gatherRnaCanonical(s)).toBe(true);
+        expect(gatherRnaCanonical(s)).toBe(1);
         expect(s.resource.DNA.display).toBe(false);
-        expect(gatherRnaCanonical(s)).toBe(true);
+        expect(gatherRnaCanonical(s)).toBe(1);
         expect(s.resource.DNA.display).toBe(true);
         expect(s.evolution.dna).toBe(1);
 
         // Form DNA consumes 2 RNA -> 1 DNA
-        expect(formDnaCanonical(s)).toBe(true);
+        expect(formDnaCanonical(s)).toBe(1);
         expect(s.resource.RNA.amount).toBe(0);
         expect(s.resource.DNA.amount).toBe(1);
 

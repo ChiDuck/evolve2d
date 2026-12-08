@@ -3,3 +3,6 @@ dist/
 *.log
 .DS_Store
 .ref/
+.env
+.env.local
+.env.*.local

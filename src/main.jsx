@@ -23,6 +23,8 @@ import {
     cmdToggleSound,
 } from './actions/prehistoric.js';
 import { AudioFX } from './audio/audioFx.js';
+import { isDevModeEnabled } from './core/env.js';
+import { createDevActions } from './actions/devTools.js';
 import { App } from './ui/App.jsx';
 
 // Boot state from localStorage or start fresh
@@ -50,8 +52,8 @@ const clock = createClockEngine({
 });
 
 const actions = {
-    onGatherRna: () => cmdGatherRna(),
-    onFormDna: () => cmdFormDna(),
+    onGatherRna: (count = 1) => cmdGatherRna(count),
+    onFormDna: (count = 1) => cmdFormDna(count),
     onBuyEvolution: (id) => cmdBuyEvolution(id),
     onSetLang: (lang) => {
         cmdSetLang(lang);
@@ -90,7 +92,13 @@ const actions = {
     },
 };
 
-render(<App actions={actions} />, document.getElementById('app'));
+const devMode = isDevModeEnabled();
+const devActions = devMode ? createDevActions(clock) : {};
+
+render(
+    <App actions={actions} devMode={devMode} devActions={devActions} />,
+    document.getElementById('app')
+);
 
 if (!state.settings.pause) {
     clock.start();

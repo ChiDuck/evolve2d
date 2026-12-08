@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { resolveDioramaClickTarget } from '../src/world/prehistoric/diorama.js';
+import {
+    BUBBLE_REWARD_MAX,
+    BUBBLE_REWARD_MIN,
+    computeBubbleEcology,
+    resolveDioramaClickTarget,
+    rollBubbleReward,
+} from '../src/world/prehistoric/diorama.js';
 import { createFreshState } from '../src/core/state.js';
 import { formDnaCanonical, gatherRnaCanonical } from '../src/systems/prehistoric.js';
 
@@ -38,5 +44,44 @@ describe('Prehistoric Diorama 1:1 Canonical Routing (Issue 06)', () => {
         expect(viaDiorama.resource.RNA.amount).toBe(viaUi.resource.RNA.amount);
         expect(viaDiorama.resource.DNA.amount).toBe(viaUi.resource.DNA.amount);
         expect(viaDiorama.evolution).toEqual(viaUi.evolution);
+    });
+
+    it('scales bubble spawn interval, lifespan, density, and swim speed with cell evolution', () => {
+        const early = createFreshState(0);
+        const ecoEarly = computeBubbleEcology(early);
+        expect(ecoEarly.dnaChance).toBe(0);
+        expect(ecoEarly.spawnIntervalSec).toBe(1.55);
+        expect(ecoEarly.lifespanSec).toBe(14);
+        expect(ecoEarly.maxBubbles).toBe(10);
+
+        const evolved = createFreshState(0);
+        evolved.resource.DNA.display = true;
+        evolved.tech.evo = 6;
+        evolved.evolution.membrane = { count: 8 };
+        evolved.evolution.organelles = { count: 6 };
+        evolved.evolution.nucleus = { count: 4 };
+        evolved.evolution.mitochondria = { count: 3 };
+        const ecoEvolved = computeBubbleEcology(evolved);
+
+        expect(ecoEvolved.dnaChance).toBeGreaterThan(0.22);
+        expect(ecoEvolved.spawnIntervalSec).toBeLessThan(ecoEarly.spawnIntervalSec);
+        expect(ecoEvolved.lifespanSec).toBeLessThan(ecoEarly.lifespanSec);
+        expect(ecoEvolved.maxBubbles).toBeGreaterThan(ecoEarly.maxBubbles);
+        expect(ecoEvolved.swimSpeed).toBeGreaterThan(ecoEarly.swimSpeed);
+    });
+
+    it('rolls bubble rewards in [3, 7] and applies multi-point RNA/DNA eating cleanly', () => {
+        expect(rollBubbleReward(() => 0)).toBe(BUBBLE_REWARD_MIN);
+        expect(rollBubbleReward(() => 0.999)).toBe(BUBBLE_REWARD_MAX);
+
+        const s = createFreshState(0);
+        expect(gatherRnaCanonical(s, 7)).toBe(7);
+        expect(s.resource.RNA.amount).toBe(7);
+        expect(s.resource.DNA.display).toBe(true);
+
+        // 7 RNA can synthesize at most 3 DNA (consumes 6 RNA, leaves 1 RNA)
+        expect(formDnaCanonical(s, 5)).toBe(3);
+        expect(s.resource.RNA.amount).toBe(1);
+        expect(s.resource.DNA.amount).toBe(3);
     });
 });

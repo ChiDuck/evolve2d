@@ -4,6 +4,9 @@ import { GENUS_DEF, SPECIES_DEF } from '../data/species.js';
 
 export function TopBar({
     state,
+    devMode = false,
+    devOpen = false,
+    onToggleDev,
     onTogglePause,
     onToggleAccelerated,
     onSetLang,
@@ -118,6 +121,21 @@ export function TopBar({
                     >
                         {state.settings.sound ? '🔊' : '🔇'}
                     </button>
+
+                    {devMode && (
+                        <button
+                            type="button"
+                            onClick={onToggleDev}
+                            class={`game-btn px-2.5 py-1.5 rounded-lg text-xs font-mono-num font-extrabold ${
+                                devOpen
+                                    ? 'border-[#fe8019] text-[#fe8019]'
+                                    : 'border-[#fe8019]/50 text-[#fe8019]'
+                            }`}
+                            title="Toggle Dev Mode Panel"
+                        >
+                            🛠 DEV
+                        </button>
+                    )}
 
                     <button
                         type="button"

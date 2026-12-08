@@ -148,23 +148,27 @@ export function payCost(state, costObj) {
     return true;
 }
 
-export function gatherRnaCanonical(state) {
-    if (state.race.species !== 'protoplasm') return false;
-    if (!state.resource.RNA.display) return false;
-    const gained = modRes(state, 'RNA', 1);
+export function gatherRnaCanonical(state, count = 1) {
+    if (state.race.species !== 'protoplasm') return 0;
+    if (!state.resource.RNA.display) return 0;
+    const steps = Math.max(1, Math.floor(count));
+    const gained = modRes(state, 'RNA', steps);
     detectPrehistoricUnlocks(state);
-    return gained > 0;
+    return gained;
 }
 
-export function formDnaCanonical(state) {
-    if (state.race.species !== 'protoplasm') return false;
-    if (!state.resource.DNA.display) return false;
-    if (state.resource.DNA.amount >= state.resource.DNA.max) return false;
-    if (state.resource.RNA.amount < 2) return false;
-    state.resource.RNA.amount -= 2;
-    modRes(state, 'DNA', 1);
+export function formDnaCanonical(state, count = 1) {
+    if (state.race.species !== 'protoplasm') return 0;
+    if (!state.resource.DNA.display) return 0;
+    const steps = Math.max(1, Math.floor(count));
+    const room = Math.floor(state.resource.DNA.max - state.resource.DNA.amount);
+    const affordable = Math.floor(state.resource.RNA.amount / 2);
+    const formed = Math.min(steps, room, affordable);
+    if (formed <= 0) return 0;
+    state.resource.RNA.amount -= formed * 2;
+    modRes(state, 'DNA', formed);
     detectPrehistoricUnlocks(state);
-    return true;
+    return formed;
 }
 
 export function getActiveGenus(state) {
