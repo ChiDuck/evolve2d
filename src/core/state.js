@@ -1,56 +1,84 @@
-// Game state: the single persistent, serializable source of truth.
-// `state` is a stable object reference; use replaceState() to swap its
-// contents (load, prestige, hard reset) so every importer sees the change.
+export const SCHEMA_VERSION = 1;
+export const EVOLVE_REF_COMMIT = '3436358dcd03d9f9e071d51ea071e0a78c0322e4';
 
-export function createFreshState(keepPrestige = null) {
+export function createFreshState(now = Date.now()) {
     return {
-        phase: 1, // 1 = Primordial Ooze, 2 = Civilization
-        species: null,
-        year: 0,
-        day: 1,
-        dayProgress: 0,
-        seasonIdx: 0,
-        weatherIdx: 0,
-        speed: 1,
-        plasmids: keepPrestige ? keepPrestige.plasmids : 0,
-        resets: keepPrestige ? keepPrestige.resets : 0,
-
-        res: {
-            rna: 0, dna: 0,
-            food: 25, lumber: 20, stone: 10, money: 0, knowledge: 0,
-            copper: 0, iron: 0, cement: 0, steel: 0, uranium: 0,
-            plywood: 0, brick: 0, wrought: 0
+        schemaVersion: SCHEMA_VERSION,
+        evolveRefCommit: EVOLVE_REF_COMMIT,
+        settings: {
+            lang: 'vi',
+            dioramaMode: 'split', // 'split' | 'strip' | 'expanded'
+            pause: false,
+            at: 0,
+            atEnabled: true,
+            sound: true,
         },
-        rates: {},
-        caps: {},
-
-        evo: {
-            membrane: 0, organelles: 0, nucleus: 0, eukaryotic: 0,
-            mitochondria: 0, sexual_repro: 0, multicellular: 0, sentience: 0
+        resource: {
+            RNA: { name: 'RNA', display: true, amount: 0, max: 100, diff: 0 },
+            DNA: { name: 'DNA', display: false, amount: 0, max: 100, diff: 0 },
         },
-
-        buildings: {},
-        placedBuildings: [], // { id, type, gx, gy } on 2D civ tile grid
+        evolution: {},
         tech: {},
-        jobs: { farmer: 1, lumberjack: 1, quarry: 0, miner: 0, professor: 0, craftsman: 0, soldier: 0 },
-        population: 2,
-        popGrowth: 0,
-        taxRate: 15, // 0..40%
-        morale: 100,
-        powerNet: 0,
-        powerGen: 0,
-        powerUse: 0,
-        raidCooldown: 75,
-        logs: [
-            { time: 'N0·Ng1', text: 'Bạn là một giọt nguyên sinh chất (Protoplasm) trôi nổi trong đại dương nguyên thủy.', type: 'info' }
-        ]
+        race: {
+            species: 'protoplasm',
+            genus: null,
+            universe: 'standard',
+            seed: Math.floor(now % 2147483647) || 1,
+        },
+        city: {
+            biome: 'grassland',
+            ptrait: [],
+            calendar: {
+                day: 0,
+                year: 0,
+                season: 0,
+            },
+        },
+        stats: {
+            start: now,
+            current: now,
+            days: 0,
+            tdays: 0,
+            plasmid: 0,
+            achieve: {},
+        },
+        log: [],
     };
 }
 
 export const state = createFreshState();
 
-/** Replace the contents of `state` in place with `next`. */
+const listeners = new Set();
+
+export function subscribeState(listener) {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+}
+
+export function notifyState() {
+    for (const listener of listeners) {
+        listener(state);
+    }
+}
+
 export function replaceState(next) {
-    for (const k of Object.keys(state)) delete state[k];
+    for (const key of Object.keys(state)) {
+        delete state[key];
+    }
     Object.assign(state, next);
+    notifyState();
+    return state;
+}
+
+export function appendLog(targetState, key, vars = [], type = 'info', ts = Date.now()) {
+    targetState.log.unshift({
+        id: `${ts}-${targetState.log.length}-${Math.random().toString(36).slice(2, 6)}`,
+        key,
+        vars,
+        type,
+        ts,
+    });
+    if (targetState.log.length > 60) {
+        targetState.log.length = 60;
+    }
 }

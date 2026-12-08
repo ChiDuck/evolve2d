@@ -1,74 +1,86 @@
-// Persistence: localStorage save/load. Payload format (v1, unchanged from the
-// original single-file game): { state, tiles } where tiles is the Phase 2 map.
-import { MAP_ROWS, SAVE_KEY } from '../config/constants.js';
-import { createFreshState, replaceState, state } from './state.js';
-import { recalculateEconomy } from '../systems/economy.js';
-import { showToast } from '../ui/toast.js';
-import { civWorld, generateCivMap, initWeatherDrops, syncCivCitizens } from '../world/civ/civWorld.js';
-import { initMicroWorld } from '../world/micro/microWorld.js';
+import LZString from 'lz-string';
+import { EVOLVE_REF_COMMIT, SCHEMA_VERSION, createFreshState } from './state.js';
 
-const defaultStorage = () => globalThis.localStorage;
+export const SAVE_KEY = 'evolve2d_canonical_v1';
 
-/** Serialize the current game into the save payload object. */
-export function buildSavePayload() {
-    return {
-        state,
-        tiles: state.phase === 2 ? civWorld.tiles : null
-    };
+function isPlainObject(v) {
+    return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 }
 
-/**
- * Upgrade older payloads to the current format. Currently identity (v1).
- * Add steps here when the save format changes.
- */
 export function migrateSave(parsed) {
-    return parsed;
-}
-
-/**
- * Parse a raw save string and apply it to `state`. Does not touch the world.
- * @returns {object|null} the migrated payload, or null if invalid
- */
-export function applySaveString(raw) {
-    if (!raw) return null;
-    const parsed = migrateSave(JSON.parse(raw));
-    if (!parsed || !parsed.state) return null;
-    replaceState(Object.assign(createFreshState(), parsed.state));
-    return parsed;
-}
-
-export function saveGame(notify = true, storage = defaultStorage()) {
-    try {
-        storage.setItem(SAVE_KEY, JSON.stringify(buildSavePayload()));
-        if (notify) showToast('💾 Đã lưu tiến trình game!', '#8ec07c');
-    } catch (e) {
-        console.warn('Save failed:', e);
+    if (!isPlainObject(parsed)) {
+        throw new Error('Invalid save payload: expected object');
     }
-}
-
-export function loadGame(storage = defaultStorage()) {
-    try {
-        const parsed = applySaveString(storage.getItem(SAVE_KEY));
-        if (!parsed) return false;
-        if (state.phase === 2) {
-            if (parsed.tiles && parsed.tiles.length === MAP_ROWS) {
-                civWorld.tiles = parsed.tiles;
-            } else {
-                generateCivMap();
-            }
-            syncCivCitizens();
-            initWeatherDrops();
-        } else {
-            initMicroWorld();
-        }
-        recalculateEconomy();
-        return true;
-    } catch (e) {
-        console.warn('Load failed:', e);
-        return false;
+    if (!isPlainObject(parsed.resource) || !isPlainObject(parsed.race) || !isPlainObject(parsed.stats)) {
+        throw new Error('Invalid save payload: missing canonical sections');
     }
+
+    const base = createFreshState(typeof parsed.stats.start === 'number' ? parsed.stats.start : Date.now());
+    const merged = {
+        ...base,
+        ...parsed,
+        schemaVersion: SCHEMA_VERSION,
+        evolveRefCommit: parsed.evolveRefCommit || EVOLVE_REF_COMMIT,
+        settings: { ...base.settings, ...(isPlainObject(parsed.settings) ? parsed.settings : {}) },
+        resource: {
+            RNA: { ...base.resource.RNA, ...(isPlainObject(parsed.resource.RNA) ? parsed.resource.RNA : {}) },
+            DNA: { ...base.resource.DNA, ...(isPlainObject(parsed.resource.DNA) ? parsed.resource.DNA : {}) },
+        },
+        evolution: isPlainObject(parsed.evolution) ? { ...parsed.evolution } : {},
+        tech: isPlainObject(parsed.tech) ? { ...parsed.tech } : {},
+        race: { ...base.race, ...parsed.race },
+        city: {
+            ...base.city,
+            ...(isPlainObject(parsed.city) ? parsed.city : {}),
+            calendar: {
+                ...base.city.calendar,
+                ...(isPlainObject(parsed.city?.calendar) ? parsed.city.calendar : {}),
+            },
+        },
+        stats: {
+            ...base.stats,
+            ...parsed.stats,
+            achieve: isPlainObject(parsed.stats.achieve) ? { ...parsed.stats.achieve } : {},
+        },
+        log: Array.isArray(parsed.log) ? parsed.log.slice(0, 60) : [],
+    };
+
+    return merged;
 }
 
-export function clearSave(storage = defaultStorage()) {
-    storage.removeItem(SAVE_KEY);
+export function exportSaveString(targetState) {
+    const json = JSON.stringify(targetState);
+    return LZString.compressToBase64(json);
+}
+
+export function importSaveString(encoded) {
+    if (typeof encoded !== 'string' || !encoded.trim()) {
+        throw new Error('Empty save string');
+    }
+    const raw = LZString.decompressFromBase64(encoded.trim());
+    if (!raw) {
+        throw new Error('Failed to decompress save string');
+    }
+    const parsed = JSON.parse(raw);
+    return migrateSave(parsed);
+}
+
+export function saveToStorage(targetState, storage = globalThis.localStorage) {
+    if (!storage) return false;
+    const compressed = LZString.compressToUTF16(JSON.stringify(targetState));
+    storage.setItem(SAVE_KEY, compressed);
+    return true;
+}
+
+export function loadFromStorage(storage = globalThis.localStorage) {
+    if (!storage) return null;
+    const compressed = storage.getItem(SAVE_KEY);
+    if (!compressed) return null;
+    try {
+        const raw = LZString.decompressFromUTF16(compressed);
+        if (!raw) return null;
+        return migrateSave(JSON.parse(raw));
+    } catch {
+        return null;
+    }
 }
