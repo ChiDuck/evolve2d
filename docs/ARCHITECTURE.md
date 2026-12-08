@@ -1,4 +1,7 @@
-# Kiến trúc Evolve 2D
+# Kiến trúc Evolve 2D (Legacy Prototype)
+
+> [!WARNING]
+> **Tài liệu của bản prototype cũ (commit `b1cab5a`).** Thiết kế bên dưới (24×16 tile grid, raids, vòng lặp `requestAnimationFrame` chạy simulation trực tiếp) đã bị thay thế bởi [ADR-0001](./adr/0001-diorama-projection-over-canonical-simulation.md), [ADR-0002](./adr/0002-heartbeat-worker-with-main-thread-simulation.md), [ADR-0003](./adr/0003-preact-for-ui-layer.md) và [ROADMAP.md](./ROADMAP.md). Tài liệu này sẽ được viết lại hoàn toàn khi hoàn thành lát cắt `M1.0`.
 
 ## Tổng quan
 
