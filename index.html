@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Evolve 2D — Từ Nguyên Sinh Đến Văn Minh</title>
+    <!-- Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- ==================== TOP STATUS BAR ==================== -->
+    <header class="bg-[#282828] border-b border-[#3c3836] px-3 py-2 sticky top-0 z-30 shadow-md">
+        <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2">
+            <!-- Brand & Era Info -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#b8bb26] to-[#427b58] flex items-center justify-center shadow-inner border border-[#ebdbb2]/20">
+                    <svg class="w-5 h-5 text-[#1d2021]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <path d="M12 2C7 5 7 9 12 12C17 15 17 19 12 22" stroke-linecap="round"/>
+                        <path d="M12 2C17 5 17 9 12 12C7 15 7 19 12 22" stroke-linecap="round"/>
+                        <line x1="8.5" y1="6" x2="15.5" y2="6"/>
+                        <line x1="8.5" y1="18" x2="15.5" y2="18"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-[#fbf1c7]">EVOLVE <span class="text-[#b8bb26]">2D</span></h1>
+                        <span id="ui-era-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#3c3836] text-[#8ec07c] border border-[#504945]">Nguyên Sinh</span>
+                        <span id="ui-species-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#3c3836] text-[#fabd2f] border border-[#504945]">Nguyên sinh chất</span>
+                    </div>
+                    <div class="flex items-center gap-3 text-[11px] text-[#a89984] mt-0.5">
+                        <span id="ui-calendar">Năm 0 · Ngày 1 · Xuân</span>
+                        <span id="ui-weather" class="text-[#83a598]">☀️ Nắng đẹp</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Global Stats (Morale, Power, Plasmids) & Controls -->
+            <div class="flex items-center gap-2 flex-wrap">
+                <div id="ui-civ-stats" class="hidden items-center gap-2 text-xs font-mono-num bg-[#1d2021] px-2.5 py-1 rounded-lg border border-[#3c3836]">
+                    <span title="Tinh thần dân cư (Ảnh hưởng sản lượng)" class="flex items-center gap-1 text-[#fabd2f]">
+                        😊 <span id="ui-morale">100%</span>
+                    </span>
+                    <span class="text-[#504945]">|</span>
+                    <span title="Điện năng (MW)" class="flex items-center gap-1 text-[#83a598]">
+                        ⚡ <span id="ui-power">0 MW</span>
+                    </span>
+                    <span class="text-[#504945]">|</span>
+                    <span title="Dân số" class="flex items-center gap-1 text-[#b8bb26]">
+                        👥 <span id="ui-pop">0/0</span>
+                    </span>
+                </div>
+
+                <div title="Plasmids từ Prestige M.A.D. (Tăng vĩnh viễn mọi sản lượng!)" class="flex items-center gap-1 text-xs font-mono-num bg-[#1d2021] px-2.5 py-1 rounded-lg border border-[#d3869b]/40 text-[#d3869b]">
+                    🧬 <span id="ui-plasmids">0</span> <span class="hidden sm:inline text-[10px] text-[#a89984]">Plasmids</span>
+                </div>
+
+                <!-- Speed Button -->
+                <button id="btn-speed" class="game-btn px-2.5 py-1.5 rounded-lg text-xs font-mono-num font-bold" title="Chuyển tốc độ 1x / 2x">
+                    ⏩ 1x
+                </button>
+                <!-- Sound Toggle -->
+                <button id="btn-sound" class="game-btn px-2.5 py-1.5 rounded-lg text-xs" title="Bật / Tắt âm thanh">
+                    🔊
+                </button>
+                <!-- Save / Help / Reset -->
+                <button id="btn-save" class="game-btn px-2.5 py-1.5 rounded-lg text-xs" title="Lưu tiến trình">
+                    💾
+                </button>
+                <button id="btn-reset-menu" class="game-btn px-2.5 py-1.5 rounded-lg text-xs text-[#fb4934]" title="Tùy chọn & Reset">
+                    ⚙️
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== RESOURCE STRIP ==================== -->
+    <section class="bg-[#1d2021] border-b border-[#3c3836] px-3 py-1.5">
+        <div id="ui-resource-strip" class="max-w-[1600px] mx-auto flex items-center gap-2 overflow-x-auto pb-1">
+            <!-- Dynamically populated resource pills -->
+        </div>
+    </section>
+
+    <!-- ==================== MAIN WORKSPACE (2D WORLD + CONTROL PANEL) ==================== -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto p-2 sm:p-3 grid grid-cols-1 lg:grid-cols-12 gap-3">
+
+        <!-- LEFT/CENTER: 2D INTERACTIVE GAME WORLD -->
+        <div class="lg:col-span-7 xl:col-span-8 flex flex-col gap-2">
+            <!-- Canvas Wrapper -->
+            <div id="canvas-wrapper" class="relative w-full h-[46vh] sm:h-[54vh] lg:h-[68vh] min-h-[300px] rounded-2xl overflow-hidden border-2 border-[#3c3836] bg-[#141617] shadow-2xl">
+                <canvas id="game-canvas"></canvas>
+
+                <!-- Floating Objective Banner -->
+                <div id="ui-objective" class="pointer-events-none absolute top-3 left-3 max-w-[85%] bg-[#1d2021]/85 backdrop-blur-sm border border-[#504945] px-3 py-1.5 rounded-xl text-xs shadow-lg">
+                    <span class="text-[#fabd2f] font-bold">Mục tiêu:</span>
+                    <span id="ui-objective-text" class="text-[#ebdbb2]">Di chuyển tế bào thu thập RNA & tạo DNA để tiến hóa!</span>
+                </div>
+
+                <!-- Build Mode Indicator (Phase 2) -->
+                <div id="ui-build-banner" class="hidden absolute top-3 right-3 bg-[#fe8019] text-[#1d2021] font-bold text-xs px-3 py-1.5 rounded-xl shadow-lg flex items-center gap-2">
+                    <span id="ui-build-label">Chọn ô trên bản đồ để xây</span>
+                    <button id="btn-cancel-build" class="bg-[#1d2021] text-[#fbf1c7] px-2 py-0.5 rounded-md text-[11px]">Hủy</button>
+                </div>
+
+                <!-- Raid Alert Indicator -->
+                <div id="ui-raid-banner" class="hidden absolute bottom-3 left-3 bg-[#cc241d]/90 text-[#fbf1c7] font-bold text-xs px-3 py-1.5 rounded-xl border border-[#fb4934] shadow-lg animate-pulse">
+                    ⚔️ Địch đang tấn công làng! Chạm vào kẻ địch để hỗ trợ binh lính!
+                </div>
+
+                <!-- On-canvas Mini Hint -->
+                <div id="ui-canvas-hint" class="pointer-events-none absolute bottom-3 right-3 bg-[#1d2021]/75 backdrop-blur-sm px-2.5 py-1 rounded-lg text-[11px] text-[#a89984] border border-[#3c3836]">
+                    Di chuột / Chạm hoặc WASD để bơi
+                </div>
+            </div>
+
+            <!-- ACTION BAR OUTSIDE CANVAS (Touch-friendly manual actions & camera controls) -->
+            <div class="bg-[#282828] border border-[#3c3836] rounded-2xl p-2.5 flex flex-wrap items-center justify-between gap-2 shadow-md">
+                <!-- Dynamic Manual Gather Buttons -->
+                <div id="ui-action-buttons" class="flex flex-wrap items-center gap-2">
+                    <!-- Populated per phase (RNA/DNA in Phase 1; Food/Lumber/Stone/Defend in Phase 2) -->
+                </div>
+
+                <!-- Camera / Utility Controls -->
+                <div id="ui-camera-controls" class="hidden items-center gap-1.5">
+                    <button id="btn-zoom-in" class="game-btn px-3 py-2 rounded-xl text-xs font-bold" title="Phóng to">➕</button>
+                    <button id="btn-zoom-out" class="game-btn px-3 py-2 rounded-xl text-xs font-bold" title="Thu nhỏ">➖</button>
+                    <button id="btn-cam-center" class="game-btn px-3 py-2 rounded-xl text-xs font-bold" title="Về trung tâm làng">🎯 Trung tâm</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT: EVOLVE MANAGEMENT PANEL (TABS) -->
+        <aside class="lg:col-span-5 xl:col-span-4 bg-[#282828] border border-[#3c3836] rounded-2xl flex flex-col overflow-hidden shadow-xl lg:h-[calc(68vh+68px)] min-h-[380px]">
+            <!-- Tab Navigation -->
+            <nav class="flex border-b border-[#3c3836] bg-[#1d2021] text-xs font-bold">
+                <button data-tab="main" class="tab-btn active flex-1 py-3 px-2 text-center truncate">
+                    🧬 <span id="tab-main-label">Tiến hóa</span>
+                </button>
+                <button data-tab="civics" id="tab-btn-civics" class="tab-btn hidden flex-1 py-3 px-2 text-center truncate">
+                    👥 Dân cư & Chế tác
+                </button>
+                <button data-tab="research" id="tab-btn-research" class="tab-btn hidden flex-1 py-3 px-2 text-center truncate">
+                    🔬 Nghiên cứu
+                </button>
+                <button data-tab="log" class="tab-btn flex-1 py-3 px-2 text-center truncate">
+                    📜 Nhật ký
+                </button>
+            </nav>
+
+            <!-- Tab Content Area -->
+            <div class="flex-1 overflow-y-auto p-3 space-y-2.5" id="panel-content">
+                <!-- TAB 1: EVOLUTION (Phase 1) / BUILDINGS (Phase 2) -->
+                <div id="tab-main" class="space-y-2.5"></div>
+
+                <!-- TAB 2: CIVICS, JOBS, TAXES & CRAFTING (Phase 2) -->
+                <div id="tab-civics" class="hidden space-y-3"></div>
+
+                <!-- TAB 3: RESEARCH TREE (Phase 2) -->
+                <div id="tab-research" class="hidden space-y-2.5"></div>
+
+                <!-- TAB 4: MESSAGE LOG -->
+                <div id="tab-log" class="hidden space-y-1.5">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs font-bold text-[#a89984]">Nhật ký sự kiện</span>
+                        <button id="btn-clear-log" class="text-[11px] text-[#83a598] hover:underline">Xóa nhật ký</button>
+                    </div>
+                    <div id="ui-log-list" class="space-y-1.5 text-xs"></div>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <!-- ==================== CUSTOM MODAL OVERLAY (NO alert/confirm) ==================== -->
+    <div id="modal-overlay" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-[#282828] border-2 border-[#504945] rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-[#3c3836] pb-3">
+                <h2 id="modal-title" class="text-lg font-extrabold text-[#fabd2f]">Thông báo</h2>
+                <button id="modal-close" class="text-[#a89984] hover:text-[#fbf1c7] text-xl font-bold px-2">&times;</button>
+            </div>
+            <div id="modal-body" class="text-sm text-[#ebdbb2] space-y-3 max-h-[65vh] overflow-y-auto"></div>
+            <div id="modal-actions" class="flex justify-end gap-2 pt-2 border-t border-[#3c3836]"></div>
+        </div>
+    </div>
+
+    <!-- ==================== TOAST NOTIFICATION ==================== -->
+    <div id="toast-container" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 pointer-events-none flex flex-col gap-2 items-center"></div>
+
+    <!-- ==================== NUCLEAR FLASH OVERLAY ==================== -->
+    <div id="nuke-overlay" class="hidden fixed inset-0 z-50 pointer-events-none bg-[#fbf1c7]"></div>
+    <script type="module" src="/src/main.js"></script>
+</body>
+</html>

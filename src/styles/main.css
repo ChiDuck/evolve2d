@@ -1,0 +1,167 @@
+@import "tailwindcss";
+
+/*
+ * Tailwind v3 → v4 compatibility: v4 defaults `border` color to currentColor
+ * and buttons to cursor:default. Restore v3 behaviour the original relied on.
+ */
+@layer base {
+    *,
+    ::after,
+    ::before,
+    ::backdrop,
+    ::file-selector-button {
+        border-color: var(--color-gray-200, currentColor);
+    }
+    button:not(:disabled),
+    [role="button"]:not(:disabled) {
+        cursor: pointer;
+    }
+}
+
+/* Game theme & custom components (from the original <style> block).
+   In the components layer so Tailwind utilities still win, as with the v3 CDN. */
+@layer components {
+    /* GruvBox Dark Theme Tokens (Authentic to Evolve Idle) */
+    :root {
+        --bg0: #1d2021;
+        --bg1: #282828;
+        --bg2: #3c3836;
+        --bg3: #504945;
+        --fg: #ebdbb2;
+        --fg-muted: #a89984;
+        --green: #b8bb26;
+        --yellow: #fabd2f;
+        --blue: #83a598;
+        --purple: #d3869b;
+        --aqua: #8ec07c;
+        --orange: #fe8019;
+        --red: #fb4934;
+    }
+
+    * {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+        font-family: 'Inter', sans-serif;
+        background-color: var(--bg0);
+        color: var(--fg);
+        margin: 0;
+        padding: 0;
+        overflow-x: hidden;
+        user-select: none;
+    }
+
+    .font-mono-num {
+        font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+        background: var(--bg0);
+    }
+    ::-webkit-scrollbar-thumb {
+        background: var(--bg3);
+        border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+        background: var(--fg-muted);
+    }
+
+    /* Game Button Styling */
+    .game-btn {
+        background: linear-gradient(180deg, #3c3836 0%, #2c2927 100%);
+        border: 1px solid #504945;
+        color: var(--fg);
+        transition: transform 0.1s ease, border-color 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+        box-shadow: 0 2px 0 #141617;
+    }
+    .game-btn:hover:not(:disabled) {
+        border-color: var(--yellow);
+        filter: brightness(1.1);
+        box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+    }
+    .game-btn:active:not(:disabled) {
+        transform: translateY(1px);
+        box-shadow: 0 1px 0 #141617;
+    }
+    .game-btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+        filter: grayscale(0.4);
+    }
+
+    .game-btn-primary {
+        background: linear-gradient(180deg, #689d6a 0%, #427b58 100%);
+        border: 1px solid #8ec07c;
+        color: #1d2021;
+        font-weight: 700;
+        box-shadow: 0 3px 0 #264834;
+    }
+    .game-btn-primary:hover:not(:disabled) {
+        border-color: #b8bb26;
+        filter: brightness(1.1);
+    }
+
+    .game-btn-accent {
+        background: linear-gradient(180deg, #d79921 0%, #b57614 100%);
+        border: 1px solid #fabd2f;
+        color: #1d2021;
+        font-weight: 700;
+        box-shadow: 0 3px 0 #664208;
+    }
+
+    .game-btn-danger {
+        background: linear-gradient(180deg, #cc241d 0%, #9d0006 100%);
+        border: 1px solid #fb4934;
+        color: #fbf1c7;
+        font-weight: 700;
+        box-shadow: 0 3px 0 #4d0003;
+    }
+
+    /* Tab Pill */
+    .tab-btn {
+        border-bottom: 2px solid transparent;
+        color: var(--fg-muted);
+        transition: all 0.15s ease;
+    }
+    .tab-btn.active {
+        color: var(--yellow);
+        border-bottom-color: var(--yellow);
+        background-color: rgba(250, 189, 47, 0.08);
+    }
+
+    /* Canvas container */
+    #game-canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        cursor: crosshair;
+    }
+
+    /* Pulse animation for available upgrades */
+    @keyframes softPulse {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(184, 187, 38, 0.4); }
+        50% { box-shadow: 0 0 0 6px rgba(184, 187, 38, 0); }
+    }
+    .pulse-ready {
+        animation: softPulse 2s infinite;
+        border-color: var(--green) !important;
+    }
+
+    /* Nuclear Flash Overlay */
+    @keyframes flashFade {
+        0% { opacity: 0; }
+        15% { opacity: 1; }
+        100% { opacity: 0; }
+    }
+    .nuke-flash {
+        animation: flashFade 2.6s ease-out forwards;
+    }
+}

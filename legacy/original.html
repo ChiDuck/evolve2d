@@ -1,0 +1,3073 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Evolve 2D — Từ Nguyên Sinh Đến Văn Minh</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js for procedural sound effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* GruvBox Dark Theme Tokens (Authentic to Evolve Idle) */
+        :root {
+            --bg0: #1d2021;
+            --bg1: #282828;
+            --bg2: #3c3836;
+            --bg3: #504945;
+            --fg: #ebdbb2;
+            --fg-muted: #a89984;
+            --green: #b8bb26;
+            --yellow: #fabd2f;
+            --blue: #83a598;
+            --purple: #d3869b;
+            --aqua: #8ec07c;
+            --orange: #fe8019;
+            --red: #fb4934;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg0);
+            color: var(--fg);
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        .font-mono-num {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Custom Scrollbars */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--bg0);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--bg3);
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--fg-muted);
+        }
+
+        /* Game Button Styling */
+        .game-btn {
+            background: linear-gradient(180deg, #3c3836 0%, #2c2927 100%);
+            border: 1px solid #504945;
+            color: var(--fg);
+            transition: transform 0.1s ease, border-color 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+            box-shadow: 0 2px 0 #141617;
+        }
+        .game-btn:hover:not(:disabled) {
+            border-color: var(--yellow);
+            filter: brightness(1.1);
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+        }
+        .game-btn:active:not(:disabled) {
+            transform: translateY(1px);
+            box-shadow: 0 1px 0 #141617;
+        }
+        .game-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+            filter: grayscale(0.4);
+        }
+
+        .game-btn-primary {
+            background: linear-gradient(180deg, #689d6a 0%, #427b58 100%);
+            border: 1px solid #8ec07c;
+            color: #1d2021;
+            font-weight: 700;
+            box-shadow: 0 3px 0 #264834;
+        }
+        .game-btn-primary:hover:not(:disabled) {
+            border-color: #b8bb26;
+            filter: brightness(1.1);
+        }
+
+        .game-btn-accent {
+            background: linear-gradient(180deg, #d79921 0%, #b57614 100%);
+            border: 1px solid #fabd2f;
+            color: #1d2021;
+            font-weight: 700;
+            box-shadow: 0 3px 0 #664208;
+        }
+
+        .game-btn-danger {
+            background: linear-gradient(180deg, #cc241d 0%, #9d0006 100%);
+            border: 1px solid #fb4934;
+            color: #fbf1c7;
+            font-weight: 700;
+            box-shadow: 0 3px 0 #4d0003;
+        }
+
+        /* Tab Pill */
+        .tab-btn {
+            border-bottom: 2px solid transparent;
+            color: var(--fg-muted);
+            transition: all 0.15s ease;
+        }
+        .tab-btn.active {
+            color: var(--yellow);
+            border-bottom-color: var(--yellow);
+            background-color: rgba(250, 189, 47, 0.08);
+        }
+
+        /* Canvas container */
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+            cursor: crosshair;
+        }
+
+        /* Pulse animation for available upgrades */
+        @keyframes softPulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(184, 187, 38, 0.4); }
+            50% { box-shadow: 0 0 0 6px rgba(184, 187, 38, 0); }
+        }
+        .pulse-ready {
+            animation: softPulse 2s infinite;
+            border-color: var(--green) !important;
+        }
+
+        /* Nuclear Flash Overlay */
+        @keyframes flashFade {
+            0% { opacity: 0; }
+            15% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+        .nuke-flash {
+            animation: flashFade 2.6s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- ==================== TOP STATUS BAR ==================== -->
+    <header class="bg-[#282828] border-b border-[#3c3836] px-3 py-2 sticky top-0 z-30 shadow-md">
+        <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2">
+            <!-- Brand & Era Info -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#b8bb26] to-[#427b58] flex items-center justify-center shadow-inner border border-[#ebdbb2]/20">
+                    <svg class="w-5 h-5 text-[#1d2021]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <path d="M12 2C7 5 7 9 12 12C17 15 17 19 12 22" stroke-linecap="round"/>
+                        <path d="M12 2C17 5 17 9 12 12C7 15 7 19 12 22" stroke-linecap="round"/>
+                        <line x1="8.5" y1="6" x2="15.5" y2="6"/>
+                        <line x1="8.5" y1="18" x2="15.5" y2="18"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-[#fbf1c7]">EVOLVE <span class="text-[#b8bb26]">2D</span></h1>
+                        <span id="ui-era-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#3c3836] text-[#8ec07c] border border-[#504945]">Nguyên Sinh</span>
+                        <span id="ui-species-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#3c3836] text-[#fabd2f] border border-[#504945]">Nguyên sinh chất</span>
+                    </div>
+                    <div class="flex items-center gap-3 text-[11px] text-[#a89984] mt-0.5">
+                        <span id="ui-calendar">Năm 0 · Ngày 1 · Xuân</span>
+                        <span id="ui-weather" class="text-[#83a598]">☀️ Nắng đẹp</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Global Stats (Morale, Power, Plasmids) & Controls -->
+            <div class="flex items-center gap-2 flex-wrap">
+                <div id="ui-civ-stats" class="hidden items-center gap-2 text-xs font-mono-num bg-[#1d2021] px-2.5 py-1 rounded-lg border border-[#3c3836]">
+                    <span title="Tinh thần dân cư (Ảnh hưởng sản lượng)" class="flex items-center gap-1 text-[#fabd2f]">
+                        😊 <span id="ui-morale">100%</span>
+                    </span>
+                    <span class="text-[#504945]">|</span>
+                    <span title="Điện năng (MW)" class="flex items-center gap-1 text-[#83a598]">
+                        ⚡ <span id="ui-power">0 MW</span>
+                    </span>
+                    <span class="text-[#504945]">|</span>
+                    <span title="Dân số" class="flex items-center gap-1 text-[#b8bb26]">
+                        👥 <span id="ui-pop">0/0</span>
+                    </span>
+                </div>
+
+                <div title="Plasmids từ Prestige M.A.D. (Tăng vĩnh viễn mọi sản lượng!)" class="flex items-center gap-1 text-xs font-mono-num bg-[#1d2021] px-2.5 py-1 rounded-lg border border-[#d3869b]/40 text-[#d3869b]">
+                    🧬 <span id="ui-plasmids">0</span> <span class="hidden sm:inline text-[10px] text-[#a89984]">Plasmids</span>
+                </div>
+
+                <!-- Speed Button -->
+                <button id="btn-speed" class="game-btn px-2.5 py-1.5 rounded-lg text-xs font-mono-num font-bold" title="Chuyển tốc độ 1x / 2x">
+                    ⏩ 1x
+                </button>
+                <!-- Sound Toggle -->
+                <button id="btn-sound" class="game-btn px-2.5 py-1.5 rounded-lg text-xs" title="Bật / Tắt âm thanh">
+                    🔊
+                </button>
+                <!-- Save / Help / Reset -->
+                <button id="btn-save" class="game-btn px-2.5 py-1.5 rounded-lg text-xs" title="Lưu tiến trình">
+                    💾
+                </button>
+                <button id="btn-reset-menu" class="game-btn px-2.5 py-1.5 rounded-lg text-xs text-[#fb4934]" title="Tùy chọn & Reset">
+                    ⚙️
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== RESOURCE STRIP ==================== -->
+    <section class="bg-[#1d2021] border-b border-[#3c3836] px-3 py-1.5">
+        <div id="ui-resource-strip" class="max-w-[1600px] mx-auto flex items-center gap-2 overflow-x-auto pb-1">
+            <!-- Dynamically populated resource pills -->
+        </div>
+    </section>
+
+    <!-- ==================== MAIN WORKSPACE (2D WORLD + CONTROL PANEL) ==================== -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto p-2 sm:p-3 grid grid-cols-1 lg:grid-cols-12 gap-3">
+
+        <!-- LEFT/CENTER: 2D INTERACTIVE GAME WORLD -->
+        <div class="lg:col-span-7 xl:col-span-8 flex flex-col gap-2">
+            <!-- Canvas Wrapper -->
+            <div id="canvas-wrapper" class="relative w-full h-[46vh] sm:h-[54vh] lg:h-[68vh] min-h-[300px] rounded-2xl overflow-hidden border-2 border-[#3c3836] bg-[#141617] shadow-2xl">
+                <canvas id="game-canvas"></canvas>
+
+                <!-- Floating Objective Banner -->
+                <div id="ui-objective" class="pointer-events-none absolute top-3 left-3 max-w-[85%] bg-[#1d2021]/85 backdrop-blur-sm border border-[#504945] px-3 py-1.5 rounded-xl text-xs shadow-lg">
+                    <span class="text-[#fabd2f] font-bold">Mục tiêu:</span>
+                    <span id="ui-objective-text" class="text-[#ebdbb2]">Di chuyển tế bào thu thập RNA & tạo DNA để tiến hóa!</span>
+                </div>
+
+                <!-- Build Mode Indicator (Phase 2) -->
+                <div id="ui-build-banner" class="hidden absolute top-3 right-3 bg-[#fe8019] text-[#1d2021] font-bold text-xs px-3 py-1.5 rounded-xl shadow-lg flex items-center gap-2">
+                    <span id="ui-build-label">Chọn ô trên bản đồ để xây</span>
+                    <button id="btn-cancel-build" class="bg-[#1d2021] text-[#fbf1c7] px-2 py-0.5 rounded-md text-[11px]">Hủy</button>
+                </div>
+
+                <!-- Raid Alert Indicator -->
+                <div id="ui-raid-banner" class="hidden absolute bottom-3 left-3 bg-[#cc241d]/90 text-[#fbf1c7] font-bold text-xs px-3 py-1.5 rounded-xl border border-[#fb4934] shadow-lg animate-pulse">
+                    ⚔️ Địch đang tấn công làng! Chạm vào kẻ địch để hỗ trợ binh lính!
+                </div>
+
+                <!-- On-canvas Mini Hint -->
+                <div id="ui-canvas-hint" class="pointer-events-none absolute bottom-3 right-3 bg-[#1d2021]/75 backdrop-blur-sm px-2.5 py-1 rounded-lg text-[11px] text-[#a89984] border border-[#3c3836]">
+                    Di chuột / Chạm hoặc WASD để bơi
+                </div>
+            </div>
+
+            <!-- ACTION BAR OUTSIDE CANVAS (Touch-friendly manual actions & camera controls) -->
+            <div class="bg-[#282828] border border-[#3c3836] rounded-2xl p-2.5 flex flex-wrap items-center justify-between gap-2 shadow-md">
+                <!-- Dynamic Manual Gather Buttons -->
+                <div id="ui-action-buttons" class="flex flex-wrap items-center gap-2">
+                    <!-- Populated per phase (RNA/DNA in Phase 1; Food/Lumber/Stone/Defend in Phase 2) -->
+                </div>
+
+                <!-- Camera / Utility Controls -->
+                <div id="ui-camera-controls" class="hidden items-center gap-1.5">
+                    <button id="btn-zoom-in" class="game-btn px-3 py-2 rounded-xl text-xs font-bold" title="Phóng to">➕</button>
+                    <button id="btn-zoom-out" class="game-btn px-3 py-2 rounded-xl text-xs font-bold" title="Thu nhỏ">➖</button>
+                    <button id="btn-cam-center" class="game-btn px-3 py-2 rounded-xl text-xs font-bold" title="Về trung tâm làng">🎯 Trung tâm</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT: EVOLVE MANAGEMENT PANEL (TABS) -->
+        <aside class="lg:col-span-5 xl:col-span-4 bg-[#282828] border border-[#3c3836] rounded-2xl flex flex-col overflow-hidden shadow-xl lg:h-[calc(68vh+68px)] min-h-[380px]">
+            <!-- Tab Navigation -->
+            <nav class="flex border-b border-[#3c3836] bg-[#1d2021] text-xs font-bold">
+                <button data-tab="main" class="tab-btn active flex-1 py-3 px-2 text-center truncate">
+                    🧬 <span id="tab-main-label">Tiến hóa</span>
+                </button>
+                <button data-tab="civics" id="tab-btn-civics" class="tab-btn hidden flex-1 py-3 px-2 text-center truncate">
+                    👥 Dân cư & Chế tác
+                </button>
+                <button data-tab="research" id="tab-btn-research" class="tab-btn hidden flex-1 py-3 px-2 text-center truncate">
+                    🔬 Nghiên cứu
+                </button>
+                <button data-tab="log" class="tab-btn flex-1 py-3 px-2 text-center truncate">
+                    📜 Nhật ký
+                </button>
+            </nav>
+
+            <!-- Tab Content Area -->
+            <div class="flex-1 overflow-y-auto p-3 space-y-2.5" id="panel-content">
+                <!-- TAB 1: EVOLUTION (Phase 1) / BUILDINGS (Phase 2) -->
+                <div id="tab-main" class="space-y-2.5"></div>
+
+                <!-- TAB 2: CIVICS, JOBS, TAXES & CRAFTING (Phase 2) -->
+                <div id="tab-civics" class="hidden space-y-3"></div>
+
+                <!-- TAB 3: RESEARCH TREE (Phase 2) -->
+                <div id="tab-research" class="hidden space-y-2.5"></div>
+
+                <!-- TAB 4: MESSAGE LOG -->
+                <div id="tab-log" class="hidden space-y-1.5">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs font-bold text-[#a89984]">Nhật ký sự kiện</span>
+                        <button id="btn-clear-log" class="text-[11px] text-[#83a598] hover:underline">Xóa nhật ký</button>
+                    </div>
+                    <div id="ui-log-list" class="space-y-1.5 text-xs"></div>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <!-- ==================== CUSTOM MODAL OVERLAY (NO alert/confirm) ==================== -->
+    <div id="modal-overlay" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-[#282828] border-2 border-[#504945] rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-[#3c3836] pb-3">
+                <h2 id="modal-title" class="text-lg font-extrabold text-[#fabd2f]">Thông báo</h2>
+                <button id="modal-close" class="text-[#a89984] hover:text-[#fbf1c7] text-xl font-bold px-2">&times;</button>
+            </div>
+            <div id="modal-body" class="text-sm text-[#ebdbb2] space-y-3 max-h-[65vh] overflow-y-auto"></div>
+            <div id="modal-actions" class="flex justify-end gap-2 pt-2 border-t border-[#3c3836]"></div>
+        </div>
+    </div>
+
+    <!-- ==================== TOAST NOTIFICATION ==================== -->
+    <div id="toast-container" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 pointer-events-none flex flex-col gap-2 items-center"></div>
+
+    <!-- ==================== NUCLEAR FLASH OVERLAY ==================== -->
+    <div id="nuke-overlay" class="hidden fixed inset-0 z-50 pointer-events-none bg-[#fbf1c7]"></div>
+
+    <!-- ==================== COMPLETE GAME ENGINE SCRIPT ==================== -->
+    <script>
+    (() => {
+        'use strict';
+
+        // =========================================================================
+        // 1. AUDIO ENGINE (TONE.JS PROCEDURAL SYNTH — NO EXTERNAL SOUND URLS)
+        // =========================================================================
+        const AudioFX = {
+            enabled: true,
+            ready: false,
+            synth: null,
+            poly: null,
+            noise: null,
+
+            init() {
+                if (this.ready || typeof Tone === 'undefined') return;
+                try {
+                    Tone.start();
+                    this.synth = new Tone.Synth({
+                        oscillator: { type: 'sine' },
+                        envelope: { attack: 0.01, decay: 0.12, sustain: 0.0, release: 0.1 }
+                    }).toDestination();
+                    this.synth.volume.value = -14;
+
+                    this.poly = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: 'triangle' },
+                        envelope: { attack: 0.02, decay: 0.25, sustain: 0.1, release: 0.35 }
+                    }).toDestination();
+                    this.poly.volume.value = -16;
+
+                    this.noise = new Tone.NoiseSynth({
+                        noise: { type: 'brown' },
+                        envelope: { attack: 0.02, decay: 0.6, sustain: 0.0, release: 0.4 }
+                    }).toDestination();
+                    this.noise.volume.value = -12;
+
+                    this.ready = true;
+                } catch (e) {
+                    console.warn('Audio init skipped:', e);
+                }
+            },
+
+            playPickup(pitch = 'C5') {
+                if (!this.enabled) return;
+                if (!this.ready) this.init();
+                try {
+                    this.synth && this.synth.triggerAttackRelease(pitch, '32n');
+                } catch (_) {}
+            },
+
+            playBuild() {
+                if (!this.enabled) return;
+                if (!this.ready) this.init();
+                try {
+                    this.poly && this.poly.triggerAttackRelease(['C4', 'E4', 'G4'], '16n');
+                } catch (_) {}
+            },
+
+            playEvolve() {
+                if (!this.enabled) return;
+                if (!this.ready) this.init();
+                try {
+                    this.poly && this.poly.triggerAttackRelease(['C4', 'E4', 'G4', 'B4', 'C5'], '8n');
+                } catch (_) {}
+            },
+
+            playHit() {
+                if (!this.enabled) return;
+                if (!this.ready) this.init();
+                try {
+                    this.synth && this.synth.triggerAttackRelease('A2', '32n');
+                } catch (_) {}
+            },
+
+            playNuke() {
+                if (!this.enabled) return;
+                if (!this.ready) this.init();
+                try {
+                    this.noise && this.noise.triggerAttackRelease('1n');
+                    this.poly && this.poly.triggerAttackRelease(['C2', 'G2', 'C3'], '2n');
+                } catch (_) {}
+            }
+        };
+
+        // =========================================================================
+        // 2. STATIC GAME DEFINITIONS (AUTHENTIC EVOLVE PROGRESSION)
+        // =========================================================================
+
+        const SPECIES_LIST = {
+            human: {
+                id: 'human', name: 'Con Người (Human)', icon: '🧑', color: '#83a598',
+                desc: 'Đa tài & thích nghi tốt: +15% Tri thức & +15% Tiền thuế ($).',
+                bonus: { knowledge: 1.15, money: 1.15 }
+            },
+            elf: {
+                id: 'elf', name: 'Tinh Linh (Elf)', icon: '🧝', color: '#b8bb26',
+                desc: 'Thân thiện rừng xanh: +30% Gỗ & +15% Lương thực.',
+                bonus: { lumber: 1.30, food: 1.15 }
+            },
+            cath: {
+                id: 'cath', name: 'Người Mèo (Cath)', icon: '🐱', color: '#fe8019',
+                desc: 'Nhanh nhẹn & thiện chiến: +25% Sức mạnh quân sự & +15% Tinh thần.',
+                bonus: { combat: 1.25, moraleFlat: 15 }
+            },
+            dwarf: {
+                id: 'dwarf', name: 'Người Lùn (Dwarf)', icon: '⛏️', color: '#fabd2f',
+                desc: 'Bậc thầy hầm mỏ: +30% Đá, Đồng & Sắt.',
+                bonus: { stone: 1.30, copper: 1.30, iron: 1.30 }
+            }
+        };
+
+        const EVOLUTION_UPGRADES = [
+            {
+                id: 'membrane', name: 'Màng Tế Bào (Membrane)', icon: '🫧',
+                desc: 'Tăng sức chứa RNA/DNA (+60) và bán kính hút dinh dưỡng trong đại dương.',
+                maxLevel: 5,
+                cost: (lv) => ({ rna: Math.round(12 * Math.pow(1.65, lv)) }),
+                requires: () => true
+            },
+            {
+                id: 'organelles', name: 'Bào Quan (Organelles)', icon: '🦠',
+                desc: 'Tạo các bào quan xoay quanh nhân, tự động sinh +1.2 RNA/giây mỗi cấp.',
+                maxLevel: 6,
+                cost: (lv) => ({ rna: Math.round(18 * Math.pow(1.6, lv)), dna: Math.round(4 * Math.pow(1.5, lv)) }),
+                requires: (s) => (s.evo.membrane || 0) >= 1
+            },
+            {
+                id: 'nucleus', name: 'Nhân Tế Bào (Nucleus)', icon: '🟣',
+                desc: 'Tự động tổng hợp +0.8 DNA/giây và tăng giới hạn DNA (+80) mỗi cấp.',
+                maxLevel: 5,
+                cost: (lv) => ({ rna: Math.round(28 * Math.pow(1.6, lv)), dna: Math.round(10 * Math.pow(1.6, lv)) }),
+                requires: (s) => (s.evo.organelles || 0) >= 1
+            },
+            {
+                id: 'eukaryotic', name: 'Tế Bào Nhân Thực (Eukaryotic)', icon: '🧬',
+                desc: 'Tế bào mọc lông rung bơi nhanh hơn 35%, thu thập RNA/DNA x1.8 lần.',
+                maxLevel: 1,
+                cost: () => ({ rna: 70, dna: 35 }),
+                requires: (s) => (s.evo.nucleus || 0) >= 1
+            },
+            {
+                id: 'mitochondria', name: 'Ty Thể (Mitochondria)', icon: '⚡',
+                desc: 'Nhà máy năng lượng nội bào: Tăng +40% sản lượng RNA & DNA mỗi cấp.',
+                maxLevel: 4,
+                cost: (lv) => ({ rna: Math.round(80 * Math.pow(1.65, lv)), dna: Math.round(45 * Math.pow(1.65, lv)) }),
+                requires: (s) => (s.evo.eukaryotic || 0) >= 1
+            },
+            {
+                id: 'sexual_repro', name: 'Sinh Sản Hữu Tính (Sexual Repro)', icon: '🧫',
+                desc: 'Sinh ra các tế bào con tự bơi quanh bản đồ thu thập RNA & DNA giúp bạn!',
+                maxLevel: 4,
+                cost: (lv) => ({ rna: Math.round(110 * Math.pow(1.6, lv)), dna: Math.round(65 * Math.pow(1.6, lv)) }),
+                requires: (s) => (s.evo.mitochondria || 0) >= 1
+            },
+            {
+                id: 'multicellular', name: 'Đa Bào (Multicellular)', icon: '🪸',
+                desc: 'Liên kết thành sinh vật đa bào phức tạp, mở đường tới trí thông minh.',
+                maxLevel: 1,
+                cost: () => ({ rna: 220, dna: 140 }),
+                requires: (s) => (s.evo.sexual_repro || 0) >= 1
+            },
+            {
+                id: 'sentience', name: 'Đánh Thức Tri Giác (Sentience)', icon: '🧠',
+                desc: 'Bước nhảy vọt vĩ đại! Chọn chủng tộc và tiến lên đất liền lập nên Kỷ Nguyên Văn Minh!',
+                maxLevel: 1,
+                cost: () => ({ rna: 300, dna: 220 }),
+                requires: (s) => (s.evo.multicellular || 0) >= 1
+            }
+        ];
+
+        const RESOURCES_META = {
+            rna:        { name: 'RNA',         icon: '🧬', color: '#b8bb26', phase: 1 },
+            dna:        { name: 'DNA',         icon: '🧪', color: '#83a598', phase: 1 },
+            food:       { name: 'Lương thực',  icon: '🌾', color: '#b8bb26', phase: 2 },
+            lumber:     { name: 'Gỗ',          icon: '🪵', color: '#d65d0e', phase: 2 },
+            stone:      { name: 'Đá',          icon: '🪨', color: '#a89984', phase: 2 },
+            money:      { name: 'Tiền ($)',    icon: '💰', color: '#fabd2f', phase: 2 },
+            knowledge:  { name: 'Tri thức',    icon: '📘', color: '#83a598', phase: 2 },
+            copper:     { name: 'Đồng',        icon: '🟠', color: '#fe8019', phase: 2 },
+            iron:       { name: 'Sắt',         icon: '⛓️', color: '#928374', phase: 2 },
+            cement:     { name: 'Xi măng',     icon: '🧱', color: '#d5c4a1', phase: 2 },
+            steel:      { name: 'Thép',        icon: '🔩', color: '#8ec07c', phase: 2 },
+            uranium:    { name: 'Uranium',     icon: '☢️', color: '#b8bb26', phase: 2 },
+            // Crafted materials (uncapped)
+            plywood:    { name: 'Ván ép',      icon: '📐', color: '#d79921', phase: 2, crafted: true },
+            brick:      { name: 'Gạch nung',   icon: '🧱', color: '#cc241d', phase: 2, crafted: true },
+            wrought:    { name: 'Sắt rèn',     icon: '⚒️', color: '#83a598', phase: 2, crafted: true }
+        };
+
+        const BUILDINGS_DEF = [
+            {
+                id: 'basic_housing', name: 'Nhà Tranh (Cabin)', icon: '🏠', color: '#d79921',
+                desc: '+2 Dân số tối đa. Mái ấm khởi đầu cho bộ lạc.',
+                baseCost: { lumber: 20, stone: 10 }, scale: 1.28,
+                unlock: () => true
+            },
+            {
+                id: 'farm', name: 'Nông Trại (Farm)', icon: '🌾', color: '#b8bb26',
+                desc: '+2.5 Lương thực/s tự động & tăng sản lượng Nông dân.',
+                baseCost: { lumber: 25, stone: 10 }, scale: 1.25,
+                unlock: () => true
+            },
+            {
+                id: 'lumber_yard', name: 'Xưởng Gỗ (Lumber Yard)', icon: '🪓', color: '#d65d0e',
+                desc: '+1.8 Gỗ/s & tăng hiệu suất Tiều phu (+15%).',
+                baseCost: { lumber: 20, stone: 15 }, scale: 1.26,
+                unlock: () => true
+            },
+            {
+                id: 'rock_quarry', name: 'Mỏ Đá (Rock Quarry)', icon: '⛏️', color: '#a89984',
+                desc: '+1.5 Đá/s & tăng hiệu suất Thợ mỏ đá (+15%).',
+                baseCost: { lumber: 30, stone: 15 }, scale: 1.26,
+                unlock: () => true
+            },
+            {
+                id: 'shed', name: 'Nhà Kho (Shed)', icon: '📦', color: '#8ec07c',
+                desc: 'Tăng sức chứa Lương thực, Gỗ, Đá, Đồng, Sắt thêm +250.',
+                baseCost: { lumber: 35, stone: 25 }, scale: 1.32,
+                unlock: () => true
+            },
+            {
+                id: 'university', name: 'Thư Viện / Đại Học', icon: '🏛️', color: '#83a598',
+                desc: '+180 giới hạn Tri thức & +1.2 Tri thức/s.',
+                baseCost: { lumber: 45, stone: 45, plywood: 3 }, scale: 1.32,
+                unlock: (s) => s.tech.writing
+            },
+            {
+                id: 'mine', name: 'Hầm Mỏ (Mine)', icon: '⛰️', color: '#fe8019',
+                desc: 'Khai thác +1.2 Đồng/s và +1.0 Sắt/s. Mở nghề Thợ mỏ.',
+                baseCost: { lumber: 60, stone: 55, plywood: 4 }, scale: 1.30,
+                unlock: (s) => s.tech.mining
+            },
+            {
+                id: 'cottage', name: 'Nhà Gạch (Cottage)', icon: '🏡', color: '#fb4934',
+                desc: '+4 Dân số tối đa & +2% Tinh thần mỗi căn.',
+                baseCost: { lumber: 50, brick: 8, money: 120 }, scale: 1.30,
+                unlock: (s) => s.tech.masonry
+            },
+            {
+                id: 'amphitheatre', name: 'Nhà Hát (Amphitheatre)', icon: '🎭', color: '#d3869b',
+                desc: '+10% Tinh thần dân cư (tăng năng suất toàn thành phố!).',
+                baseCost: { stone: 80, brick: 10, money: 200 }, scale: 1.38,
+                unlock: (s) => s.tech.theatre
+            },
+            {
+                id: 'smelter', name: 'Lò Luyện Kim (Smelter)', icon: '🔥', color: '#fe8019',
+                desc: 'Luyện Sắt +0.8 Thép/s và sản xuất +1.0 Xi măng/s.',
+                baseCost: { stone: 100, iron: 45, brick: 12 }, scale: 1.35,
+                unlock: (s) => s.tech.smelting
+            },
+            {
+                id: 'barracks', name: 'Doanh Trại (Barracks)', icon: '🛡️', color: '#cc241d',
+                desc: 'Tăng +3 giới hạn Binh lính bảo vệ làng & tuần tra trên bản đồ.',
+                baseCost: { lumber: 70, stone: 60, wrought: 6 }, scale: 1.34,
+                unlock: (s) => s.tech.military
+            },
+            {
+                id: 'power_plant', name: 'Nhà Máy Điện (Power Plant)', icon: '⚡', color: '#fabd2f',
+                desc: 'Cung cấp +6 MW điện năng, tăng mạnh sản lượng công nghiệp & khai thác Uranium.',
+                baseCost: { cement: 50, steel: 40, copper: 80, money: 500 }, scale: 1.38,
+                unlock: (s) => s.tech.electricity
+            },
+            {
+                id: 'uranium_mine', name: 'Mỏ Uranium', icon: '☢️', color: '#b8bb26',
+                desc: 'Tiêu thụ 2 MW điện. Khai thác +0.45 Uranium/s phục vụ năng lượng hạt nhân.',
+                baseCost: { steel: 60, cement: 60, money: 700 }, scale: 1.40,
+                powerUse: 2,
+                unlock: (s) => s.tech.nuclear
+            },
+            {
+                id: 'missile_silo', name: 'Hầm Tên Lửa (Missile Silo)', icon: '🚀', color: '#fb4934',
+                desc: 'Tiêu thụ 3 MW điện. Cần 2 Hầm Tên Lửa & Công nghệ M.A.D. để kích hoạt Prestige!',
+                baseCost: { steel: 110, cement: 100, uranium: 25, money: 1200 }, scale: 1.55,
+                powerUse: 3, maxCount: 3,
+                unlock: (s) => s.tech.rocketry
+            }
+        ];
+
+        const RESEARCH_DEF = [
+            {
+                id: 'agriculture', name: 'Nông Nghiệp (Agriculture)', icon: '🌱',
+                desc: 'Tăng +30% sản lượng Lương thực từ Nông trại và Nông dân.',
+                cost: { knowledge: 35 }, req: () => true
+            },
+            {
+                id: 'writing', name: 'Chữ Viết (Writing)', icon: '✍️',
+                desc: 'Mở khóa Thư Viện / Đại Học và nghề Giáo sư (tạo Tri thức).',
+                cost: { knowledge: 45, lumber: 30 }, req: () => true
+            },
+            {
+                id: 'crafting', name: 'Thủ Công Nghiệp (Crafting)', icon: '🔨',
+                desc: 'Mở khóa chế tác Ván ép, Gạch nung, Sắt rèn và nghề Thợ thủ công.',
+                cost: { knowledge: 65, lumber: 40, stone: 40 }, req: (s) => s.tech.writing
+            },
+            {
+                id: 'mining', name: 'Khai Khoáng (Mining)', icon: '⛏️',
+                desc: 'Mở khóa Hầm Mỏ khai thác Đồng & Sắt.',
+                cost: { knowledge: 90, stone: 70 }, req: (s) => s.tech.crafting
+            },
+            {
+                id: 'currency', name: 'Tiền Tệ & Thuế (Currency)', icon: '🪙',
+                desc: 'Mở hệ thống Thuế suất để thu Tiền ($) từ dân cư.',
+                cost: { knowledge: 110, copper: 25 }, req: (s) => s.tech.mining
+            },
+            {
+                id: 'masonry', name: 'Xây Dựng Gạch Đá (Masonry)', icon: '🧱',
+                desc: 'Mở khóa Nhà Gạch (Cottage) tăng mạnh dân số.',
+                cost: { knowledge: 140, brick: 6 }, req: (s) => s.tech.crafting
+            },
+            {
+                id: 'theatre', name: 'Nghệ Thuật Sân Khấu (Theatre)', icon: '🎭',
+                desc: 'Mở khóa Nhà Hát giúp tăng cao Tinh thần dân cư.',
+                cost: { knowledge: 160, money: 150 }, req: (s) => s.tech.currency
+            },
+            {
+                id: 'military', name: 'Quân Sự (Military)', icon: '⚔️',
+                desc: 'Mở khóa Doanh Trại & Binh lính chống lại các đợt cướp bóc!',
+                cost: { knowledge: 170, iron: 30, money: 140 }, req: (s) => s.tech.mining
+            },
+            {
+                id: 'smelting', name: 'Luyện Kim (Smelting)', icon: '🔥',
+                desc: 'Mở khóa Lò Luyện Kim sản xuất Thép & Xi măng.',
+                cost: { knowledge: 240, copper: 50, iron: 50 }, req: (s) => s.tech.mining
+            },
+            {
+                id: 'electricity', name: 'Điện Năng (Electricity)', icon: '⚡',
+                desc: 'Bước vào Kỷ Nguyên Công Nghiệp! Mở khóa Nhà Máy Điện.',
+                cost: { knowledge: 380, steel: 35, copper: 90, money: 450 }, req: (s) => s.tech.smelting
+            },
+            {
+                id: 'nuclear', name: 'Phân Hạch Hạt Nhân (Nuclear)', icon: '☢️',
+                desc: 'Mở khóa Mỏ Uranium & nghiên cứu năng lượng nguyên tử.',
+                cost: { knowledge: 560, steel: 70, cement: 60, money: 800 }, req: (s) => s.tech.electricity
+            },
+            {
+                id: 'rocketry', name: 'Tên Lửa Đẩy (Rocketry)', icon: '🚀',
+                desc: 'Mở khóa Hầm Tên Lửa (Missile Silo).',
+                cost: { knowledge: 750, steel: 110, uranium: 15, money: 1100 }, req: (s) => s.tech.nuclear
+            },
+            {
+                id: 'mad', name: 'Hủy Diệt Đảm Bảo (M.A.D.)', icon: '💥',
+                desc: 'Mở nút kích hoạt Prestige M.A.D.: Tái sinh thành Nguyên sinh chất với Plasmids vĩnh viễn!',
+                cost: { knowledge: 950, uranium: 40, steel: 120 }, req: (s) => s.tech.rocketry
+            }
+        ];
+
+        const JOBS_DEF = [
+            { id: 'farmer',    name: 'Nông dân',      icon: '🌾', desc: '+1.6 Lương thực/s',     unlock: () => true },
+            { id: 'lumberjack',name: 'Tiều phu',      icon: '🪓', desc: '+1.1 Gỗ/s',             unlock: () => true },
+            { id: 'quarry',    name: 'Thợ mỏ đá',     icon: '🪨', desc: '+0.9 Đá/s',             unlock: () => true },
+            { id: 'miner',     name: 'Thợ mỏ kim loại',icon: '⛏️', desc: '+0.55 Đồng & +0.45 Sắt/s', unlock: (s) => (s.buildings.mine || 0) > 0 },
+            { id: 'professor', name: 'Giáo sư',       icon: '📘', desc: '+0.95 Tri thức/s',      unlock: (s) => s.tech.writing },
+            { id: 'craftsman', name: 'Thợ thủ công',  icon: '🔨', desc: 'Tự chế tác Ván ép & Gạch', unlock: (s) => s.tech.crafting },
+            { id: 'soldier',   name: 'Binh lính',     icon: '🛡️', desc: 'Bảo vệ làng trên bản đồ 2D', unlock: (s) => (s.buildings.barracks || 0) > 0 }
+        ];
+
+        const CRAFT_RECIPES = [
+            { id: 'plywood', name: 'Ván ép (Plywood)', icon: '📐', cost: { lumber: 25 }, yield: 1 },
+            { id: 'brick',   name: 'Gạch nung (Brick)', icon: '🧱', cost: { stone: 25, food: 5 }, yield: 1 },
+            { id: 'wrought', name: 'Sắt rèn (Wrought Iron)', icon: '⚒️', cost: { iron: 20, copper: 10 }, yield: 1 }
+        ];
+
+        const SEASONS = ['Xuân', 'Hạ', 'Thu', 'Đông'];
+        const WEATHERS = [
+            { id: 'sunny', name: '☀️ Nắng đẹp',  foodMod: 1.10, moraleMod: 5 },
+            { id: 'cloudy',name: '⛅ Mát mẻ',    foodMod: 1.00, moraleMod: 0 },
+            { id: 'rain',  name: '🌧️ Mưa rào',   foodMod: 1.15, moraleMod: -4 },
+            { id: 'storm', name: '⛈️ Bão gió',   foodMod: 0.85, moraleMod: -10 },
+            { id: 'snow',  name: '❄️ Tuyết rơi', foodMod: 0.70, moraleMod: -6 }
+        ];
+
+        // =========================================================================
+        // 3. STATE MANAGEMENT
+        // =========================================================================
+        const SAVE_KEY = 'evolve_2d_save_v1';
+
+        function createFreshState(keepPrestige = null) {
+            return {
+                phase: 1, // 1 = Primordial Ooze, 2 = Civilization
+                species: null,
+                year: 0,
+                day: 1,
+                dayProgress: 0,
+                seasonIdx: 0,
+                weatherIdx: 0,
+                speed: 1,
+                plasmids: keepPrestige ? keepPrestige.plasmids : 0,
+                resets: keepPrestige ? keepPrestige.resets : 0,
+
+                res: {
+                    rna: 0, dna: 0,
+                    food: 25, lumber: 20, stone: 10, money: 0, knowledge: 0,
+                    copper: 0, iron: 0, cement: 0, steel: 0, uranium: 0,
+                    plywood: 0, brick: 0, wrought: 0
+                },
+                rates: {},
+                caps: {},
+
+                evo: {
+                    membrane: 0, organelles: 0, nucleus: 0, eukaryotic: 0,
+                    mitochondria: 0, sexual_repro: 0, multicellular: 0, sentience: 0
+                },
+
+                buildings: {},
+                placedBuildings: [], // { id, type, gx, gy } on 2D civ tile grid
+                tech: {},
+                jobs: { farmer: 1, lumberjack: 1, quarry: 0, miner: 0, professor: 0, craftsman: 0, soldier: 0 },
+                population: 2,
+                popGrowth: 0,
+                taxRate: 15, // 0..40%
+                morale: 100,
+                powerNet: 0,
+                powerGen: 0,
+                powerUse: 0,
+                raidCooldown: 75,
+                logs: [
+                    { time: 'N0·Ng1', text: 'Bạn là một giọt nguyên sinh chất (Protoplasm) trôi nổi trong đại dương nguyên thủy.', type: 'info' }
+                ]
+            };
+        }
+
+        let state = createFreshState();
+        let activeTab = 'main';
+        let buildModeType = null; // When user clicks a building to place manually, or auto-place
+        let uiDirty = true;
+
+        // =========================================================================
+        // 4. 2D WORLD ENTITIES (MICRO OCEAN & MACRO CIVILIZATION MAP)
+        // =========================================================================
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        let viewW = 800, viewH = 500, dpr = 1;
+
+        // Input state
+        const keys = {};
+        const pointer = { x: 0, y: 0, down: false, dragStartX: 0, dragStartY: 0, dragged: false, active: false };
+
+        // Floating texts & particles (shared across phases)
+        let floatingTexts = [];
+        let particles = [];
+
+        // --- PHASE 1: PRIMORDIAL SOUP WORLD ---
+        const microWorld = {
+            player: { x: 0, y: 0, vx: 0, vy: 0, angle: 0, pulse: 0 },
+            nutrients: [], // { x, y, type: 'rna'|'dna', vx, vy, r, rot }
+            helpers: [],   // Spawned by sexual_repro
+            bgBubbles: [],
+            time: 0
+        };
+
+        // --- PHASE 2: 2D TOP-DOWN CIVILIZATION MAP ---
+        const MAP_COLS = 24;
+        const MAP_ROWS = 16;
+        const TILE_SIZE = 44;
+
+        const civWorld = {
+            tiles: [], // 2D array: 'grass','water','forest','rock','ore','cleared'
+            camX: (MAP_COLS * TILE_SIZE) / 2,
+            camY: (MAP_ROWS * TILE_SIZE) / 2,
+            zoom: 1.0,
+            citizens: [], // { x, y, tx, ty, job, color, bob, wait }
+            raiders: [],  // { x, y, hp, maxHp, speed, hitFlash }
+            weatherDrops: [],
+            hoverTile: { gx: -1, gy: -1 },
+            time: 0
+        };
+
+        // Seeded pseudo-random for nice deterministic-ish map generation
+        function generateCivMap() {
+            civWorld.tiles = [];
+            const cx = Math.floor(MAP_COLS / 2);
+            const cy = Math.floor(MAP_ROWS / 2);
+
+            for (let y = 0; y < MAP_ROWS; y++) {
+                const row = [];
+                for (let x = 0; x < MAP_COLS; x++) {
+                    const dist = Math.hypot(x - cx, y - cy);
+                    if (x === 0 || y === 0 || x === MAP_COLS - 1 || y === MAP_ROWS - 1) {
+                        row.push('water');
+                    } else if (dist < 3.4) {
+                        row.push('grass'); // Central clearing for village
+                    } else if (x >= MAP_COLS - 3 && Math.abs(y - cy) < 5) {
+                        row.push('water'); // River / cove on east side
+                    } else {
+                        const r = Math.random();
+                        if (r < 0.24) row.push('forest');
+                        else if (r < 0.35) row.push('rock');
+                        else if (r < 0.40 && dist > 5) row.push('ore');
+                        else row.push('grass');
+                    }
+                }
+                civWorld.tiles.push(row);
+            }
+            // Place a town bonfire/center marker implicitly at (cx, cy)
+            civWorld.camX = (cx + 0.5) * TILE_SIZE;
+            civWorld.camY = (cy + 0.5) * TILE_SIZE;
+            civWorld.zoom = 1.0;
+        }
+
+        function initMicroWorld() {
+            microWorld.player = { x: viewW / 2, y: viewH / 2, vx: 0, vy: 0, angle: 0, pulse: 0 };
+            microWorld.nutrients = [];
+            microWorld.bgBubbles = [];
+            for (let i = 0; i < 28; i++) {
+                microWorld.bgBubbles.push({
+                    x: Math.random() * 1400,
+                    y: Math.random() * 900,
+                    r: 3 + Math.random() * 16,
+                    speed: 6 + Math.random() * 14,
+                    alpha: 0.04 + Math.random() * 0.08
+                });
+            }
+            for (let i = 0; i < 20; i++) spawnNutrient();
+            syncMicroHelpers();
+        }
+
+        function spawnNutrient() {
+            const pad = 30;
+            const isDna = Math.random() < (state.evo.nucleus > 0 ? 0.34 : 0.22);
+            microWorld.nutrients.push({
+                x: pad + Math.random() * Math.max(200, viewW - pad * 2),
+                y: pad + Math.random() * Math.max(150, viewH - pad * 2),
+                vx: (Math.random() - 0.5) * 24,
+                vy: (Math.random() - 0.5) * 24,
+                type: isDna ? 'dna' : 'rna',
+                r: isDna ? 10 : 8,
+                rot: Math.random() * Math.PI * 2
+            });
+        }
+
+        function syncMicroHelpers() {
+            const target = (state.evo.sexual_repro || 0) * 2;
+            while (microWorld.helpers.length < target) {
+                microWorld.helpers.push({
+                    x: microWorld.player.x + (Math.random() - 0.5) * 80,
+                    y: microWorld.player.y + (Math.random() - 0.5) * 80,
+                    vx: 0, vy: 0,
+                    angle: Math.random() * Math.PI * 2
+                });
+            }
+            if (microWorld.helpers.length > target) {
+                microWorld.helpers.length = target;
+            }
+        }
+
+        function syncCivCitizens() {
+            const desired = Math.min(35, Math.floor(state.population));
+            const jobPool = [];
+            for (const j of JOBS_DEF) {
+                const count = state.jobs[j.id] || 0;
+                for (let i = 0; i < count; i++) jobPool.push(j.id);
+            }
+            while (jobPool.length < desired) jobPool.push('idle');
+
+            const cx = (Math.floor(MAP_COLS / 2) + 0.5) * TILE_SIZE;
+            const cy = (Math.floor(MAP_ROWS / 2) + 0.5) * TILE_SIZE;
+
+            while (civWorld.citizens.length < desired) {
+                civWorld.citizens.push({
+                    x: cx + (Math.random() - 0.5) * 80,
+                    y: cy + (Math.random() - 0.5) * 80,
+                    tx: cx, ty: cy,
+                    job: 'idle',
+                    bob: Math.random() * Math.PI * 2,
+                    wait: Math.random() * 1.5
+                });
+            }
+            if (civWorld.citizens.length > desired) {
+                civWorld.citizens.length = desired;
+            }
+            for (let i = 0; i < civWorld.citizens.length; i++) {
+                civWorld.citizens[i].job = jobPool[i] || 'idle';
+            }
+        }
+
+        // =========================================================================
+        // 5. SIMULATION & ECONOMY FORMULAS
+        // =========================================================================
+
+        function getPlasmidBonus() {
+            // Each plasmid gives +3% permanent global production bonus (diminishing softly after 100)
+            return 1 + (state.plasmids * 0.03);
+        }
+
+        function getSpeciesMod(key) {
+            if (!state.species || !SPECIES_LIST[state.species]) return 1;
+            return SPECIES_LIST[state.species].bonus[key] || 1;
+        }
+
+        function getBuildingCost(def) {
+            const count = state.buildings[def.id] || 0;
+            const out = {};
+            for (const [k, v] of Object.entries(def.baseCost)) {
+                out[k] = Math.ceil(v * Math.pow(def.scale, count));
+            }
+            return out;
+        }
+
+        function canAfford(costObj) {
+            for (const [k, v] of Object.entries(costObj)) {
+                if ((state.res[k] || 0) < v) return false;
+            }
+            return true;
+        }
+
+        function spendResources(costObj) {
+            for (const [k, v] of Object.entries(costObj)) {
+                state.res[k] = Math.max(0, (state.res[k] || 0) - v);
+            }
+        }
+
+        function addLog(text, type = 'info') {
+            const stamp = `N${state.year}·Ng${state.day}`;
+            state.logs.unshift({ time: stamp, text, type });
+            if (state.logs.length > 60) state.logs.pop();
+            renderLogTab();
+        }
+
+        function showToast(msg, color = '#b8bb26') {
+            const box = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            el.className = 'px-4 py-2 rounded-xl bg-[#282828]/95 border text-xs font-bold shadow-xl transition-all duration-300';
+            el.style.borderColor = color;
+            el.style.color = '#fbf1c7';
+            el.textContent = msg;
+            box.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transform = 'translateY(8px)';
+            }, 2200);
+            setTimeout(() => el.remove(), 2600);
+        }
+
+        function addFloatingText(x, y, text, color = '#b8bb26', isWorld = false) {
+            floatingTexts.push({ x, y, text, color, life: 1.15, maxLife: 1.15, isWorld });
+        }
+
+        function spawnBurst(x, y, color, count = 8, isWorld = false) {
+            for (let i = 0; i < count; i++) {
+                const ang = Math.random() * Math.PI * 2;
+                const spd = 30 + Math.random() * 80;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd,
+                    r: 2 + Math.random() * 3,
+                    color,
+                    life: 0.45 + Math.random() * 0.3,
+                    maxLife: 0.75,
+                    isWorld
+                });
+            }
+        }
+
+        function recalculateEconomy() {
+            const pBonus = getPlasmidBonus();
+
+            if (state.phase === 1) {
+                const mem = state.evo.membrane || 0;
+                const org = state.evo.organelles || 0;
+                const nuc = state.evo.nucleus || 0;
+                const mito = state.evo.mitochondria || 0;
+                const euk = state.evo.eukaryotic || 0;
+
+                const mitoMult = 1 + mito * 0.4;
+                const eukMult = euk ? 1.5 : 1.0;
+
+                state.caps.rna = 100 + mem * 65 + (state.evo.multicellular ? 150 : 0);
+                state.caps.dna = 80 + mem * 45 + nuc * 80 + (state.evo.multicellular ? 120 : 0);
+
+                state.rates.rna = (org * 1.2) * mitoMult * eukMult * pBonus;
+                state.rates.dna = (nuc * 0.85) * mitoMult * eukMult * pBonus;
+                return;
+            }
+
+            // PHASE 2 ECONOMY
+            const b = state.buildings;
+            const sheds = b.shed || 0;
+            const unis = b.university || 0;
+            const housingCap = 2 + (b.basic_housing || 0) * 2 + (b.cottage || 0) * 4;
+            state.maxPop = housingCap;
+
+            // Power calculation
+            const powerGen = (b.power_plant || 0) * 6;
+            const powerUse = (b.uranium_mine || 0) * 2 + (b.missile_silo || 0) * 3;
+            state.powerGen = powerGen;
+            state.powerUse = powerUse;
+            state.powerNet = powerGen - powerUse;
+            const powerFactor = state.powerNet >= 0 ? 1.0 : 0.4;
+            const poweredBonus = powerGen > 0 && state.powerNet >= 0 ? 1.2 : 1.0;
+
+            // Morale calculation (Authentic to Evolve: Base + Theatre + Cottages + Weather + Species - Taxes)
+            const weather = WEATHERS[state.weatherIdx] || WEATHERS[0];
+            const taxPenalty = Math.max(0, (state.taxRate - 10) * 1.2);
+            const taxBonus = state.taxRate < 10 ? (10 - state.taxRate) * 0.8 : 0;
+            const speciesMorale = (state.species && SPECIES_LIST[state.species].bonus.moraleFlat) || 0;
+            const rawMorale = 100
+                + (b.amphitheatre || 0) * 10
+                + (b.cottage || 0) * 2
+                + weather.moraleMod
+                + speciesMorale
+                + taxBonus
+                - taxPenalty;
+            state.morale = Math.max(50, Math.min(160, Math.round(rawMorale)));
+            const moraleMult = state.morale / 100;
+
+            // Caps
+            state.caps.food = 250 + sheds * 250;
+            state.caps.lumber = 200 + sheds * 250;
+            state.caps.stone = 200 + sheds * 250;
+            state.caps.copper = 120 + sheds * 180;
+            state.caps.iron = 120 + sheds * 180;
+            state.caps.cement = 120 + sheds * 160;
+            state.caps.steel = 120 + sheds * 160;
+            state.caps.uranium = 30 + (b.uranium_mine || 0) * 30 + sheds * 20;
+            state.caps.money = 1000 + sheds * 600 + (b.cottage || 0) * 400;
+            state.caps.knowledge = 120 + unis * 180 + (state.tech.electricity ? 250 : 0) + (state.tech.nuclear ? 350 : 0);
+
+            // Global multiplier
+            const gMult = moraleMult * pBonus;
+
+            // Food (weather & agriculture affect it; citizens consume 0.35 food/s)
+            const agriMult = state.tech.agriculture ? 1.3 : 1.0;
+            const foodProd = ((b.farm || 0) * 2.5 + (state.jobs.farmer || 0) * (1.6 + (b.farm || 0) * 0.25))
+                * agriMult * weather.foodMod * getSpeciesMod('food') * gMult;
+            const foodCons = state.population * 0.35;
+            state.rates.food = foodProd - foodCons;
+
+            // Lumber
+            const lumberYardBonus = 1 + (b.lumber_yard || 0) * 0.15;
+            state.rates.lumber = ((b.lumber_yard || 0) * 1.8 + (state.jobs.lumberjack || 0) * 1.1 * lumberYardBonus)
+                * getSpeciesMod('lumber') * gMult;
+
+            // Stone
+            const quarryBonus = 1 + (b.rock_quarry || 0) * 0.15;
+            state.rates.stone = ((b.rock_quarry || 0) * 1.5 + (state.jobs.quarry || 0) * 0.9 * quarryBonus)
+                * getSpeciesMod('stone') * gMult;
+
+            // Copper & Iron
+            state.rates.copper = ((b.mine || 0) * 1.2 + (state.jobs.miner || 0) * 0.55)
+                * getSpeciesMod('copper') * gMult * poweredBonus;
+            state.rates.iron = ((b.mine || 0) * 1.0 + (state.jobs.miner || 0) * 0.45)
+                * getSpeciesMod('iron') * gMult * poweredBonus;
+
+            // Cement & Steel (from Smelter)
+            const smelters = b.smelter || 0;
+            state.rates.cement = smelters * 1.0 * gMult * poweredBonus;
+            state.rates.steel = smelters * 0.8 * gMult * poweredBonus;
+
+            // Uranium (needs power)
+            state.rates.uranium = (b.uranium_mine || 0) * 0.45 * powerFactor * gMult;
+
+            // Knowledge
+            state.rates.knowledge = ((unis * 1.2) + (state.jobs.professor || 0) * 0.95 + (state.tech.writing ? 0.3 : 0.45))
+                * getSpeciesMod('knowledge') * gMult * poweredBonus;
+
+            // Money (Taxes)
+            const taxBase = state.tech.currency ? (state.population * (state.taxRate / 100) * 5.2) : (state.population * 0.25);
+            state.rates.money = taxBase * getSpeciesMod('money') * gMult;
+
+            // Craftsman auto-crafting rates (tiny passive crafted yield without draining raw)
+            const crafts = state.jobs.craftsman || 0;
+            state.rates.plywood = crafts * 0.08 * gMult;
+            state.rates.brick = crafts * 0.06 * gMult;
+            state.rates.wrought = state.tech.mining ? crafts * 0.04 * gMult : 0;
+        }
+
+        function tickSimulation(dt) {
+            const simDt = dt * state.speed;
+            recalculateEconomy();
+
+            // Calendar & Weather progression (1 Evolve day = 4.5 real seconds at 1x)
+            state.dayProgress += simDt;
+            if (state.dayProgress >= 4.5) {
+                state.dayProgress -= 4.5;
+                state.day++;
+                if (state.day > 20) {
+                    state.day = 1;
+                    state.seasonIdx = (state.seasonIdx + 1) % 4;
+                    if (state.seasonIdx === 0) state.year++;
+                }
+                // Roll weather every 3 days
+                if (state.day % 3 === 0) {
+                    if (state.seasonIdx === 3 && Math.random() < 0.55) {
+                        state.weatherIdx = 4; // Snow in winter
+                    } else {
+                        state.weatherIdx = Math.floor(Math.random() * 4);
+                    }
+                    initWeatherDrops();
+                }
+            }
+
+            // Apply resource rates
+            for (const [key, rate] of Object.entries(state.rates)) {
+                if (!rate) continue;
+                const cap = state.caps[key];
+                state.res[key] = (state.res[key] || 0) + rate * simDt;
+                if (state.res[key] < 0) state.res[key] = 0;
+                if (cap !== undefined && state.res[key] > cap) state.res[key] = cap;
+            }
+
+            // Population growth in Phase 2
+            if (state.phase === 2) {
+                if (state.population < state.maxPop && state.res.food > 5) {
+                    state.popGrowth += simDt * 0.14 * (state.morale / 100);
+                    if (state.popGrowth >= 1) {
+                        state.popGrowth = 0;
+                        state.population++;
+                        // Auto-assign new citizen to farmer if food negative, else idle
+                        if ((state.rates.food || 0) < 0) {
+                            state.jobs.farmer = (state.jobs.farmer || 0) + 1;
+                        }
+                        syncCivCitizens();
+                        addLog(`Một cư dân mới đã gia nhập! (Dân số: ${state.population}/${state.maxPop})`, 'good');
+                        uiDirty = true;
+                    }
+                }
+
+                // Raid timer (only after Military tech or pop >= 6)
+                if (state.tech.military || state.population >= 6) {
+                    state.raidCooldown -= simDt;
+                    if (state.raidCooldown <= 0 && civWorld.raiders.length === 0) {
+                        spawnRaid();
+                        state.raidCooldown = 55 + Math.random() * 35;
+                    }
+                }
+            }
+        }
+
+        // =========================================================================
+        // 6. PHASE 1 & PHASE 2 GAMEPLAY ACTIONS
+        // =========================================================================
+
+        function manualCollectMicro(type) {
+            AudioFX.init();
+            const mult = (state.evo.eukaryotic ? 1.8 : 1.0) * (1 + (state.evo.mitochondria || 0) * 0.4) * getPlasmidBonus();
+            const px = microWorld.player.x;
+            const py = microWorld.player.y;
+
+            if (type === 'rna') {
+                const amt = 3 * mult;
+                state.res.rna = Math.min(state.caps.rna, state.res.rna + amt);
+                AudioFX.playPickup('E5');
+                addFloatingText(px, py - 24, `+${amt.toFixed(1)} RNA`, '#b8bb26');
+                spawnBurst(px, py, '#b8bb26', 6);
+            } else {
+                // Convert 2 RNA -> 2 DNA or synthesize directly
+                if (state.res.rna >= 2) {
+                    const amt = 2.2 * mult;
+                    state.res.rna -= 2;
+                    state.res.dna = Math.min(state.caps.dna, state.res.dna + amt);
+                    AudioFX.playPickup('A5');
+                    addFloatingText(px, py - 24, `+${amt.toFixed(1)} DNA`, '#83a598');
+                    spawnBurst(px, py, '#83a598', 8);
+                } else {
+                    showToast('Cần ít nhất 2 RNA để tổng hợp DNA!', '#fb4934');
+                }
+            }
+        }
+
+        function buyEvolution(evoId) {
+            const def = EVOLUTION_UPGRADES.find(e => e.id === evoId);
+            if (!def) return;
+            const lv = state.evo[evoId] || 0;
+            if (lv >= def.maxLevel) return;
+            const cost = def.cost(lv);
+            if (!canAfford(cost)) return;
+
+            if (evoId === 'sentience') {
+                openSpeciesModal(cost);
+                return;
+            }
+
+            spendResources(cost);
+            state.evo[evoId] = lv + 1;
+            AudioFX.playEvolve();
+            spawnBurst(microWorld.player.x, microWorld.player.y, '#fabd2f', 22);
+            addFloatingText(microWorld.player.x, microWorld.player.y - 36, `✨ ${def.name}!`, '#fabd2f');
+            addLog(`Tiến hóa thành công: ${def.name} (Cấp ${state.evo[evoId]}).`, 'good');
+
+            if (evoId === 'sexual_repro') syncMicroHelpers();
+            recalculateEconomy();
+            uiDirty = true;
+            renderAllUI();
+        }
+
+        function openSpeciesModal(cost) {
+            const cardsHtml = Object.values(SPECIES_LIST).map(sp => `
+                <button data-species="${sp.id}" class="species-pick-btn w-full text-left p-3 rounded-xl bg-[#1d2021] border-2 border-[#3c3836] hover:border-[#fabd2f] transition flex items-start gap-3">
+                    <div class="text-3xl">${sp.icon}</div>
+                    <div>
+                        <div class="font-bold text-[#fbf1c7]">${sp.name}</div>
+                        <div class="text-xs text-[#a89984] mt-0.5">${sp.desc}</div>
+                    </div>
+                </button>
+            `).join('');
+
+            openModal(
+                '🧠 Đánh Thức Tri Giác — Chọn Chủng Tộc',
+                `<p class="text-xs text-[#a89984]">Sinh vật của bạn đã sẵn sàng bước lên đất liền và xây dựng nền văn minh 2D! Hãy chọn chủng tộc tiến hóa:</p>
+                 <div class="space-y-2 mt-2">${cardsHtml}</div>`,
+                [{ label: 'Để sau', cls: 'game-btn', onClick: closeModal }]
+            );
+
+            document.querySelectorAll('.species-pick-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const spId = btn.dataset.species;
+                    spendResources(cost);
+                    state.evo.sentience = 1;
+                    state.species = spId;
+                    transitionToCivilization();
+                    closeModal();
+                });
+            });
+        }
+
+        function transitionToCivilization() {
+            state.phase = 2;
+            state.res.food = Math.max(state.res.food, 35);
+            state.res.lumber = Math.max(state.res.lumber, 30);
+            state.res.stone = Math.max(state.res.stone, 15);
+            state.population = 2;
+            state.jobs = { farmer: 1, lumberjack: 1, quarry: 0, miner: 0, professor: 0, craftsman: 0, soldier: 0 };
+
+            generateCivMap();
+            // Place starter campfire/hut automatically
+            placeBuildingOnMap('basic_housing', Math.floor(MAP_COLS / 2) - 1, Math.floor(MAP_ROWS / 2), true);
+            syncCivCitizens();
+            initWeatherDrops();
+
+            AudioFX.playEvolve();
+            addLog(`🌍 CHÀO MỪNG KỶ NGUYÊN VĂN MINH! Chủng tộc ${SPECIES_LIST[state.species].name} đã đặt chân lên đất liền.`, 'major');
+            showToast(`🌍 Tiến hóa thành ${SPECIES_LIST[state.species].name}!`, '#fabd2f');
+
+            recalculateEconomy();
+            activeTab = 'main';
+            uiDirty = true;
+            renderAllUI();
+            saveGame(false);
+        }
+
+        function findFreeGrassTile() {
+            const cx = Math.floor(MAP_COLS / 2);
+            const cy = Math.floor(MAP_ROWS / 2);
+            const candidates = [];
+            for (let y = 1; y < MAP_ROWS - 1; y++) {
+                for (let x = 1; x < MAP_COLS - 1; x++) {
+                    if (x === cx && y === cy) continue; // Center campfire
+                    const t = civWorld.tiles[y][x];
+                    if (t === 'grass' || t === 'cleared') {
+                        const occupied = state.placedBuildings.some(b => b.gx === x && b.gy === y);
+                        if (!occupied) {
+                            candidates.push({ x, y, d: Math.hypot(x - cx, y - cy) });
+                        }
+                    }
+                }
+            }
+            candidates.sort((a, b) => a.d - b.d);
+            return candidates[0] || null;
+        }
+
+        function placeBuildingOnMap(typeId, gx, gy, free = false) {
+            const def = BUILDINGS_DEF.find(b => b.id === typeId);
+            if (!def) return false;
+
+            const currentCount = state.buildings[typeId] || 0;
+            if (def.maxCount && currentCount >= def.maxCount) {
+                showToast(`Đã đạt số lượng tối đa của ${def.name}!`, '#fabd2f');
+                return false;
+            }
+
+            const cost = getBuildingCost(def);
+            if (!free && !canAfford(cost)) {
+                showToast('Không đủ tài nguyên để xây dựng!', '#fb4934');
+                return false;
+            }
+
+            // Validate tile
+            if (gx === undefined || gy === undefined) {
+                const slot = findFreeGrassTile();
+                if (!slot) {
+                    showToast('Hết đất trống! Hãy chặt cây hoặc phá đá trên bản đồ.', '#fe8019');
+                    return false;
+                }
+                gx = slot.x;
+                gy = slot.y;
+            } else {
+                const tile = civWorld.tiles[gy] && civWorld.tiles[gy][gx];
+                const occupied = state.placedBuildings.some(b => b.gx === gx && b.gy === gy);
+                const isCenter = gx === Math.floor(MAP_COLS / 2) && gy === Math.floor(MAP_ROWS / 2);
+                if (!tile || tile === 'water' || occupied || isCenter) {
+                    showToast('Không thể xây trên ô này!', '#fb4934');
+                    return false;
+                }
+                // Clear trees/rocks automatically if building directly on them
+                civWorld.tiles[gy][gx] = 'cleared';
+            }
+
+            if (!free) spendResources(cost);
+            state.buildings[typeId] = currentCount + 1;
+            state.placedBuildings.push({ id: `${typeId}_${Date.now()}_${Math.random()}`, type: typeId, gx, gy });
+
+            const wx = (gx + 0.5) * TILE_SIZE;
+            const wy = (gy + 0.5) * TILE_SIZE;
+            spawnBurst(wx, wy, def.color, 14, true);
+            addFloatingText(wx, wy - 12, `🔨 ${def.name}`, '#fabd2f', true);
+            if (!free) {
+                AudioFX.playBuild();
+                addLog(`Đã xây dựng ${def.name} (#${state.buildings[typeId]}).`, 'info');
+            }
+
+            recalculateEconomy();
+            uiDirty = true;
+            renderAllUI();
+            return true;
+        }
+
+        function manualGatherCiv(type, worldX = null, worldY = null) {
+            AudioFX.init();
+            const mult = getPlasmidBonus() * (state.morale / 100);
+            const wx = worldX !== null ? worldX : civWorld.camX;
+            const wy = worldY !== null ? worldY : civWorld.camY;
+
+            if (type === 'food') {
+                const amt = 4 * mult * getSpeciesMod('food');
+                state.res.food = Math.min(state.caps.food, state.res.food + amt);
+                AudioFX.playPickup('G4');
+                addFloatingText(wx, wy, `+${amt.toFixed(1)} 🌾`, '#b8bb26', true);
+                spawnBurst(wx, wy, '#b8bb26', 6, true);
+            } else if (type === 'lumber') {
+                const amt = 3.5 * mult * getSpeciesMod('lumber');
+                state.res.lumber = Math.min(state.caps.lumber, state.res.lumber + amt);
+                AudioFX.playPickup('D4');
+                addFloatingText(wx, wy, `+${amt.toFixed(1)} 🪵`, '#fe8019', true);
+                spawnBurst(wx, wy, '#d65d0e', 6, true);
+            } else if (type === 'stone') {
+                const amt = 3 * mult * getSpeciesMod('stone');
+                state.res.stone = Math.min(state.caps.stone, state.res.stone + amt);
+                AudioFX.playPickup('C4');
+                addFloatingText(wx, wy, `+${amt.toFixed(1)} 🪨`, '#d5c4a1', true);
+                spawnBurst(wx, wy, '#a89984', 6, true);
+            } else if (type === 'ore') {
+                const cAmt = 2.5 * mult * getSpeciesMod('copper');
+                const iAmt = 2.0 * mult * getSpeciesMod('iron');
+                state.res.copper = Math.min(state.caps.copper, state.res.copper + cAmt);
+                state.res.iron = Math.min(state.caps.iron, state.res.iron + iAmt);
+                AudioFX.playPickup('F4');
+                addFloatingText(wx, wy, `+${cAmt.toFixed(1)}🟠 +${iAmt.toFixed(1)}⛓️`, '#fabd2f', true);
+                spawnBurst(wx, wy, '#fabd2f', 8, true);
+            }
+        }
+
+        function buyResearch(techId) {
+            const def = RESEARCH_DEF.find(t => t.id === techId);
+            if (!def || state.tech[techId]) return;
+            if (!canAfford(def.cost)) return;
+
+            spendResources(def.cost);
+            state.tech[techId] = true;
+            AudioFX.playEvolve();
+            addLog(`🔬 Hoàn thành nghiên cứu: ${def.name}!`, 'good');
+            showToast(`🔬 Đã mở khóa ${def.name}!`, '#83a598');
+
+            recalculateEconomy();
+            uiDirty = true;
+            renderAllUI();
+        }
+
+        function craftItem(recipeId, count = 1) {
+            const rec = CRAFT_RECIPES.find(r => r.id === recipeId);
+            if (!rec) return;
+            const totalCost = {};
+            for (const [k, v] of Object.entries(rec.cost)) totalCost[k] = v * count;
+            if (!canAfford(totalCost)) {
+                showToast('Không đủ nguyên liệu để chế tác!', '#fb4934');
+                return;
+            }
+            spendResources(totalCost);
+            state.res[rec.id] = (state.res[rec.id] || 0) + rec.yield * count;
+            AudioFX.playPickup('B4');
+            showToast(`Đã chế tác +${rec.yield * count} ${rec.name}`, '#d79921');
+            uiDirty = true;
+            renderAllUI();
+        }
+
+        function adjustJob(jobId, delta) {
+            const current = state.jobs[jobId] || 0;
+            const assigned = Object.values(state.jobs).reduce((a, b) => a + b, 0);
+            const idle = Math.max(0, Math.floor(state.population) - assigned);
+
+            if (delta > 0) {
+                if (idle <= 0) return;
+                if (jobId === 'soldier') {
+                    const maxSoldiers = (state.buildings.barracks || 0) * 3;
+                    if (current >= maxSoldiers) {
+                        showToast(`Cần xây thêm Doanh Trại (Tối đa ${maxSoldiers} binh lính)!`, '#fb4934');
+                        return;
+                    }
+                }
+                state.jobs[jobId] = current + 1;
+            } else {
+                if (current <= 0) return;
+                state.jobs[jobId] = current - 1;
+            }
+            AudioFX.playPickup('E4');
+            syncCivCitizens();
+            recalculateEconomy();
+            uiDirty = true;
+            renderAllUI();
+        }
+
+        // --- RAIDS & COMBAT ON 2D MAP ---
+        function spawnRaid() {
+            const count = 2 + Math.floor(state.population / 5);
+            const edge = Math.floor(Math.random() * 3); // top, left, bottom
+            for (let i = 0; i < count; i++) {
+                let x = TILE_SIZE * 1.5, y = TILE_SIZE * 1.5;
+                if (edge === 0) { x = (3 + Math.random() * (MAP_COLS - 6)) * TILE_SIZE; y = TILE_SIZE * 1.2; }
+                else if (edge === 1) { x = TILE_SIZE * 1.2; y = (2 + Math.random() * (MAP_ROWS - 4)) * TILE_SIZE; }
+                else { x = (3 + Math.random() * (MAP_COLS - 6)) * TILE_SIZE; y = (MAP_ROWS - 1.5) * TILE_SIZE; }
+                civWorld.raiders.push({
+                    x, y,
+                    hp: 45 + state.population * 3,
+                    maxHp: 45 + state.population * 3,
+                    speed: 24 + Math.random() * 10,
+                    hitFlash: 0
+                });
+            }
+            addLog(`⚔️ Cảnh báo! ${count} tên cướp đang tiến về phía ngôi làng!`, 'danger');
+            document.getElementById('ui-raid-banner').classList.remove('hidden');
+            AudioFX.playHit();
+        }
+
+        // --- M.A.D. PRESTIGE RESET ---
+        function calculateMadPlasmids() {
+            const totalBuildings = Object.values(state.buildings).reduce((a, b) => a + b, 0);
+            const totalTech = Object.keys(state.tech).length;
+            return Math.max(15, Math.floor(state.population * 1.8 + totalBuildings * 1.2 + totalTech * 2.5));
+        }
+
+        function confirmMadLaunch() {
+            const silos = state.buildings.missile_silo || 0;
+            if (!state.tech.mad || silos < 2) {
+                showToast('Cần nghiên cứu M.A.D. và xây ít nhất 2 Hầm Tên Lửa!', '#fb4934');
+                return;
+            }
+            const gain = calculateMadPlasmids();
+            openModal(
+                '☢️ Kích Hoạt Hủy Diệt Đảm Bảo (M.A.D.)?',
+                `<p>Bạn sắp phóng toàn bộ đầu đạn hạt nhân để hoàn tất chu kỳ tiến hóa!</p>
+                 <div class="p-3 rounded-xl bg-[#1d2021] border border-[#d3869b] text-center">
+                    <div class="text-xs text-[#a89984]">Phần thưởng Prestige nhận được:</div>
+                    <div class="text-2xl font-extrabold text-[#d3869b] mt-1">🧬 +${gain} Plasmids</div>
+                    <div class="text-xs text-[#8ec07c] mt-1">Tổng Plasmids mới: ${state.plasmids + gain} (+${((state.plasmids + gain) * 3)}% sản lượng vĩnh viễn!)</div>
+                 </div>
+                 <p class="text-xs text-[#a89984]">Thế giới sẽ quay lại Kỷ Nguyên Sinh Học để bạn tiến hóa mạnh mẽ hơn cùng chủng tộc mới.</p>`,
+                [
+                    { label: 'Hủy bỏ', cls: 'game-btn', onClick: closeModal },
+                    { label: '🚀 PHÓNG TÊN LỬA!', cls: 'game-btn-danger', onClick: () => { closeModal(); executeMadPrestige(gain); } }
+                ]
+            );
+        }
+
+        function executeMadPrestige(gain) {
+            AudioFX.playNuke();
+            const overlay = document.getElementById('nuke-overlay');
+            overlay.classList.remove('hidden');
+            overlay.classList.add('nuke-flash');
+
+            setTimeout(() => {
+                const prestige = { plasmids: state.plasmids + gain, resets: state.resets + 1 };
+                state = createFreshState(prestige);
+                civWorld.raiders = [];
+                buildModeType = null;
+                activeTab = 'main';
+                initMicroWorld();
+                recalculateEconomy();
+                addLog(`☢️ Chu kỳ M.A.D. #${prestige.resets} hoàn tất! Nhận +${gain} Plasmids (+${prestige.plasmids * 3}% sản lượng).`, 'major');
+                showToast(`🧬 Tái sinh với ${prestige.plasmids} Plasmids!`, '#d3869b');
+                uiDirty = true;
+                renderAllUI();
+                saveGame(false);
+            }, 600);
+
+            setTimeout(() => {
+                overlay.classList.add('hidden');
+                overlay.classList.remove('nuke-flash');
+            }, 2600);
+        }
+
+        // =========================================================================
+        // 7. 2D CANVAS UPDATE & RENDER LOOP
+        // =========================================================================
+
+        function initWeatherDrops() {
+            civWorld.weatherDrops = [];
+            const wId = WEATHERS[state.weatherIdx].id;
+            const count = (wId === 'rain' || wId === 'storm') ? 90 : (wId === 'snow' ? 65 : 0);
+            for (let i = 0; i < count; i++) {
+                civWorld.weatherDrops.push({
+                    x: Math.random() * viewW,
+                    y: Math.random() * viewH,
+                    spd: wId === 'snow' ? (25 + Math.random() * 25) : (260 + Math.random() * 140),
+                    size: wId === 'snow' ? (2 + Math.random() * 3) : (10 + Math.random() * 8)
+                });
+            }
+        }
+
+        function updateWorld(dt) {
+            // Update floating texts & particles
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const f = floatingTexts[i];
+                f.y -= 28 * dt;
+                f.life -= dt;
+                if (f.life <= 0) floatingTexts.splice(i, 1);
+            }
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vx *= 0.94;
+                p.vy *= 0.94;
+                p.life -= dt;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            if (state.phase === 1) updateMicroWorld(dt);
+            else updateCivWorld(dt);
+        }
+
+        function updateMicroWorld(dt) {
+            microWorld.time += dt;
+            const p = microWorld.player;
+            p.pulse += dt * 4;
+
+            // Movement speed scales with Eukaryotic upgrade
+            const maxSpd = (state.evo.eukaryotic ? 215 : 155);
+            let ax = 0, ay = 0;
+
+            if (keys['ArrowUp'] || keys['KeyW']) ay -= 1;
+            if (keys['ArrowDown'] || keys['KeyS']) ay += 1;
+            if (keys['ArrowLeft'] || keys['KeyA']) ax -= 1;
+            if (keys['ArrowRight'] || keys['KeyD']) ax += 1;
+
+            if (ax !== 0 || ay !== 0) {
+                const len = Math.hypot(ax, ay);
+                p.vx += (ax / len) * maxSpd * 6 * dt;
+                p.vy += (ay / len) * maxSpd * 6 * dt;
+            } else if (pointer.active) {
+                const dx = pointer.x - p.x;
+                const dy = pointer.y - p.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist > 14) {
+                    const pull = Math.min(1, dist / 90);
+                    p.vx += (dx / dist) * maxSpd * 5.2 * pull * dt;
+                    p.vy += (dy / dist) * maxSpd * 5.2 * pull * dt;
+                }
+            }
+
+            // Fluid drag
+            p.vx *= Math.pow(0.08, dt);
+            p.vy *= Math.pow(0.08, dt);
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+
+            if (Math.hypot(p.vx, p.vy) > 5) {
+                p.angle = Math.atan2(p.vy, p.vx);
+            }
+
+            // Keep inside canvas
+            const radius = 20 + (state.evo.membrane || 0) * 3 + (state.evo.eukaryotic ? 5 : 0);
+            p.x = Math.max(radius, Math.min(viewW - radius, p.x));
+            p.y = Math.max(radius, Math.min(viewH - radius, p.y));
+
+            // Background bubbles
+            for (const b of microWorld.bgBubbles) {
+                b.y -= b.speed * dt;
+                if (b.y < -30) {
+                    b.y = viewH + 30;
+                    b.x = Math.random() * viewW;
+                }
+            }
+
+            // Spawn nutrients
+            const maxNutrients = 22 + (state.evo.membrane || 0) * 2;
+            if (microWorld.nutrients.length < maxNutrients && Math.random() < dt * 2.5) {
+                spawnNutrient();
+            }
+
+            // Helpers (Sexual reproduction) chase nearest nutrient
+            for (const h of microWorld.helpers) {
+                let best = null, bestD = 9999;
+                for (const n of microWorld.nutrients) {
+                    const d = Math.hypot(n.x - h.x, n.y - h.y);
+                    if (d < bestD) { bestD = d; best = n; }
+                }
+                if (best) {
+                    const ang = Math.atan2(best.y - h.y, best.x - h.x);
+                    h.vx += Math.cos(ang) * 260 * dt;
+                    h.vy += Math.sin(ang) * 260 * dt;
+                }
+                h.vx *= Math.pow(0.15, dt);
+                h.vy *= Math.pow(0.15, dt);
+                h.x = Math.max(12, Math.min(viewW - 12, h.x + h.vx * dt));
+                h.y = Math.max(12, Math.min(viewH - 12, h.y + h.vy * dt));
+                h.angle = Math.atan2(h.vy, h.vx);
+            }
+
+            // Nutrient movement & pickup collision
+            const pickupR = radius + 12 + (state.evo.membrane || 0) * 5;
+            const yieldMult = (state.evo.eukaryotic ? 1.8 : 1.0) * (1 + (state.evo.mitochondria || 0) * 0.4) * getPlasmidBonus();
+
+            for (let i = microWorld.nutrients.length - 1; i >= 0; i--) {
+                const n = microWorld.nutrients[i];
+                n.x += n.vx * dt;
+                n.y += n.vy * dt;
+                n.rot += dt * 1.6;
+                if (n.x < 15 || n.x > viewW - 15) n.vx *= -1;
+                if (n.y < 15 || n.y > viewH - 15) n.vy *= -1;
+
+                // Gentle attraction toward player when close
+                const dp = Math.hypot(n.x - p.x, n.y - p.y);
+                if (dp < pickupR * 1.9 && dp > 1) {
+                    n.x += ((p.x - n.x) / dp) * 95 * dt;
+                    n.y += ((p.y - n.y) / dp) * 95 * dt;
+                }
+
+                let collectedBy = null;
+                if (dp < pickupR) collectedBy = p;
+                else {
+                    for (const h of microWorld.helpers) {
+                        if (Math.hypot(n.x - h.x, n.y - h.y) < 22) {
+                            collectedBy = h;
+                            break;
+                        }
+                    }
+                }
+
+                if (collectedBy) {
+                    if (n.type === 'rna') {
+                        const amt = 4 * yieldMult;
+                        state.res.rna = Math.min(state.caps.rna, state.res.rna + amt);
+                        addFloatingText(n.x, n.y, `+${amt.toFixed(1)} RNA`, '#b8bb26');
+                        spawnBurst(n.x, n.y, '#b8bb26', 6);
+                        if (collectedBy === p) AudioFX.playPickup('E5');
+                    } else {
+                        const amt = 3 * yieldMult;
+                        state.res.dna = Math.min(state.caps.dna, state.res.dna + amt);
+                        addFloatingText(n.x, n.y, `+${amt.toFixed(1)} DNA`, '#83a598');
+                        spawnBurst(n.x, n.y, '#83a598', 7);
+                        if (collectedBy === p) AudioFX.playPickup('A5');
+                    }
+                    microWorld.nutrients.splice(i, 1);
+                }
+            }
+        }
+
+        function updateCivWorld(dt) {
+            civWorld.time += dt;
+
+            // Keyboard camera pan
+            const panSpd = 260 / civWorld.zoom;
+            if (keys['ArrowUp'] || keys['KeyW']) civWorld.camY -= panSpd * dt;
+            if (keys['ArrowDown'] || keys['KeyS']) civWorld.camY += panSpd * dt;
+            if (keys['ArrowLeft'] || keys['KeyA']) civWorld.camX -= panSpd * dt;
+            if (keys['ArrowRight'] || keys['KeyD']) civWorld.camX += panSpd * dt;
+
+            // Clamp camera
+            const worldW = MAP_COLS * TILE_SIZE;
+            const worldH = MAP_ROWS * TILE_SIZE;
+            civWorld.camX = Math.max(80, Math.min(worldW - 80, civWorld.camX));
+            civWorld.camY = Math.max(80, Math.min(worldH - 80, civWorld.camY));
+
+            const centerX = (Math.floor(MAP_COLS / 2) + 0.5) * TILE_SIZE;
+            const centerY = (Math.floor(MAP_ROWS / 2) + 0.5) * TILE_SIZE;
+
+            // Update Citizens walking to their workplaces or chasing raiders
+            for (const c of civWorld.citizens) {
+                c.bob += dt * 7;
+
+                // Soldiers intercept raiders!
+                if (c.job === 'soldier' && civWorld.raiders.length > 0) {
+                    const target = civWorld.raiders[0];
+                    const dx = target.x - c.x;
+                    const dy = target.y - c.y;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist > 16) {
+                        c.x += (dx / dist) * 62 * dt;
+                        c.y += (dy / dist) * 62 * dt;
+                    } else {
+                        const dmg = 26 * getSpeciesMod('combat') * dt;
+                        target.hp -= dmg;
+                        target.hitFlash = 0.12;
+                    }
+                    continue;
+                }
+
+                if (c.wait > 0) {
+                    c.wait -= dt;
+                    continue;
+                }
+
+                const dx = c.tx - c.x;
+                const dy = c.ty - c.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist < 6) {
+                    c.wait = 1.2 + Math.random() * 2.2;
+                    // Pick next target based on job
+                    const targetBldg = pickWorkplaceForJob(c.job);
+                    if (targetBldg && Math.random() < 0.72) {
+                        c.tx = (targetBldg.gx + 0.5) * TILE_SIZE + (Math.random() - 0.5) * 18;
+                        c.ty = (targetBldg.gy + 0.5) * TILE_SIZE + (Math.random() - 0.5) * 18;
+                    } else {
+                        c.tx = centerX + (Math.random() - 0.5) * 180;
+                        c.ty = centerY + (Math.random() - 0.5) * 140;
+                    }
+                } else {
+                    c.x += (dx / dist) * 34 * dt;
+                    c.y += (dy / dist) * 34 * dt;
+                }
+            }
+
+            // Update Raiders
+            for (let i = civWorld.raiders.length - 1; i >= 0; i--) {
+                const r = civWorld.raiders[i];
+                if (r.hitFlash > 0) r.hitFlash -= dt;
+
+                if (r.hp <= 0) {
+                    spawnBurst(r.x, r.y, '#fb4934', 12, true);
+                    const lootMoney = 18 + Math.floor(Math.random() * 20);
+                    const lootKnow = 6 + Math.floor(Math.random() * 8);
+                    state.res.money = Math.min(state.caps.money, state.res.money + lootMoney);
+                    state.res.knowledge = Math.min(state.caps.knowledge, state.res.knowledge + lootKnow);
+                    addFloatingText(r.x, r.y, `+$${lootMoney} +${lootKnow}📘`, '#fabd2f', true);
+                    civWorld.raiders.splice(i, 1);
+                    if (civWorld.raiders.length === 0) {
+                        document.getElementById('ui-raid-banner').classList.add('hidden');
+                        addLog('🛡️ Làng đã đẩy lùi thành công đợt tấn công!', 'good');
+                    }
+                    continue;
+                }
+
+                const dx = centerX - r.x;
+                const dy = centerY - r.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist > 26) {
+                    r.x += (dx / dist) * r.speed * dt;
+                    r.y += (dy / dist) * r.speed * dt;
+                } else {
+                    // Raider steals a little food/money and vanishes if undefended
+                    const stolen = Math.min(state.res.food, 12);
+                    state.res.food -= stolen;
+                    addFloatingText(r.x, r.y, `-${stolen.toFixed(0)} 🌾 Bị cướp!`, '#fb4934', true);
+                    spawnBurst(r.x, r.y, '#fb4934', 10, true);
+                    civWorld.raiders.splice(i, 1);
+                    if (civWorld.raiders.length === 0) {
+                        document.getElementById('ui-raid-banner').classList.add('hidden');
+                    }
+                }
+            }
+
+            // Weather drops
+            const wId = WEATHERS[state.weatherIdx].id;
+            for (const d of civWorld.weatherDrops) {
+                d.y += d.spd * dt;
+                d.x += (wId === 'snow' ? Math.sin(civWorld.time * 2 + d.y * 0.02) * 20 : -55) * dt;
+                if (d.y > viewH + 10) { d.y = -10; d.x = Math.random() * (viewW + 100); }
+                if (d.x < -20) d.x = viewW + 20;
+            }
+        }
+
+        function pickWorkplaceForJob(job) {
+            const map = {
+                farmer: 'farm', lumberjack: 'lumber_yard', quarry: 'rock_quarry',
+                miner: 'mine', professor: 'university', soldier: 'barracks', craftsman: 'smelter'
+            };
+            const targetType = map[job];
+            if (!targetType) return null;
+            const list = state.placedBuildings.filter(b => b.type === targetType);
+            if (list.length === 0) return null;
+            return list[Math.floor(Math.random() * list.length)];
+        }
+
+        // -------------------- RENDERERS --------------------
+
+        function renderCanvas() {
+            ctx.save();
+            ctx.scale(dpr, dpr);
+
+            if (state.phase === 1) renderMicroWorld();
+            else renderCivWorld();
+
+            // Screen-space particles & texts (Phase 1)
+            if (state.phase === 1) {
+                drawParticles(false);
+                drawFloatingTexts(false);
+            }
+
+            ctx.restore();
+        }
+
+        function renderMicroWorld() {
+            // Deep bioluminescent ocean gradient
+            const grad = ctx.createRadialGradient(viewW / 2, viewH / 2, 40, viewW / 2, viewH / 2, Math.max(viewW, viewH) * 0.75);
+            grad.addColorStop(0, '#102a30');
+            grad.addColorStop(0.55, '#0b1c22');
+            grad.addColorStop(1, '#071115');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, viewW, viewH);
+
+            // Subtle microscopic grid
+            ctx.strokeStyle = 'rgba(131, 165, 152, 0.05)';
+            ctx.lineWidth = 1;
+            const step = 48;
+            const off = (microWorld.time * 8) % step;
+            for (let x = -off; x < viewW; x += step) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, viewH); ctx.stroke();
+            }
+            for (let y = -off; y < viewH; y += step) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(viewW, y); ctx.stroke();
+            }
+
+            // Ambient bubbles
+            for (const b of microWorld.bgBubbles) {
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(142, 192, 124, ${b.alpha})`;
+                ctx.fill();
+            }
+
+            // Nutrients (RNA & DNA)
+            for (const n of microWorld.nutrients) {
+                ctx.save();
+                ctx.translate(n.x, n.y);
+                ctx.rotate(n.rot);
+                if (n.type === 'rna') {
+                    // Glowing green single wavy strand
+                    ctx.shadowColor = '#b8bb26';
+                    ctx.shadowBlur = 10;
+                    ctx.strokeStyle = '#b8bb26';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(-8, -4);
+                    ctx.quadraticCurveTo(0, 6, 8, -4);
+                    ctx.stroke();
+                    ctx.fillStyle = '#ebdbb2';
+                    ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI * 2); ctx.fill();
+                } else {
+                    // Cyan DNA double helix glyph
+                    ctx.shadowColor = '#83a598';
+                    ctx.shadowBlur = 12;
+                    ctx.strokeStyle = '#83a598';
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.moveTo(-9, -4); ctx.quadraticCurveTo(0, 5, 9, -4);
+                    ctx.moveTo(-9, 4); ctx.quadraticCurveTo(0, -5, 9, 4);
+                    ctx.stroke();
+                    ctx.fillStyle = '#fabd2f';
+                    ctx.beginPath(); ctx.arc(-4, 0, 2, 0, Math.PI * 2); ctx.arc(4, 0, 2, 0, Math.PI * 2); ctx.fill();
+                }
+                ctx.restore();
+            }
+
+            // Helper daughter cells (Sexual reproduction)
+            for (const h of microWorld.helpers) {
+                ctx.save();
+                ctx.translate(h.x, h.y);
+                ctx.rotate(h.angle);
+                ctx.fillStyle = 'rgba(142, 192, 124, 0.35)';
+                ctx.strokeStyle = '#8ec07c';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, 12, 9, 0, 0, Math.PI * 2);
+                ctx.fill(); ctx.stroke();
+                ctx.fillStyle = '#d3869b';
+                ctx.beginPath(); ctx.arc(2, 0, 3.5, 0, Math.PI * 2); ctx.fill();
+                ctx.restore();
+            }
+
+            // PLAYER PROTOPLASM / EVOLVING CELL
+            const p = microWorld.player;
+            const mem = state.evo.membrane || 0;
+            const org = state.evo.organelles || 0;
+            const nuc = state.evo.nucleus || 0;
+            const euk = state.evo.eukaryotic || 0;
+            const mito = state.evo.mitochondria || 0;
+            const multi = state.evo.multicellular || 0;
+
+            const baseR = 20 + mem * 3 + (euk ? 6 : 0);
+            const wobble = Math.sin(p.pulse) * 1.8;
+
+            ctx.save();
+            ctx.translate(p.x, p.y);
+
+            // Multicellular outer companion blobs
+            if (multi) {
+                for (let k = 0; k < 4; k++) {
+                    const a = microWorld.time * 0.9 + (k * Math.PI) / 2;
+                    const cx = Math.cos(a) * (baseR + 10);
+                    const cy = Math.sin(a) * (baseR + 10);
+                    ctx.fillStyle = 'rgba(184, 187, 38, 0.22)';
+                    ctx.strokeStyle = '#b8bb26';
+                    ctx.lineWidth = 1.8;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+                    ctx.fill(); ctx.stroke();
+                }
+            }
+
+            // Eukaryotic cilia / flagella
+            if (euk) {
+                ctx.save();
+                ctx.rotate(p.angle);
+                ctx.strokeStyle = '#8ec07c';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.moveTo(-baseR, 0);
+                const wave = Math.sin(microWorld.time * 16) * 9;
+                ctx.quadraticCurveTo(-baseR - 14, wave, -baseR - 28, -wave * 0.7);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // Outer glowing membrane
+            ctx.shadowColor = mem > 0 ? '#8ec07c' : '#b8bb26';
+            ctx.shadowBlur = 16 + mem * 3;
+            ctx.fillStyle = 'rgba(142, 192, 124, 0.24)';
+            ctx.strokeStyle = mem >= 3 ? '#fabd2f' : '#b8bb26';
+            ctx.lineWidth = 2.5 + mem * 0.8;
+            ctx.beginPath();
+            for (let a = 0; a <= Math.PI * 2 + 0.1; a += 0.25) {
+                const r = baseR + Math.sin(a * 5 + microWorld.time * 4) * (1.8 + wobble * 0.3);
+                const vx = Math.cos(a) * r;
+                const vy = Math.sin(a) * r;
+                if (a === 0) ctx.moveTo(vx, vy);
+                else ctx.lineTo(vx, vy);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            // Organelles orbiting inside
+            for (let i = 0; i < org; i++) {
+                const a = microWorld.time * 1.8 + (i * Math.PI * 2) / Math.max(1, org);
+                const ox = Math.cos(a) * (baseR * 0.55);
+                const oy = Math.sin(a) * (baseR * 0.55);
+                ctx.fillStyle = '#8ec07c';
+                ctx.beginPath();
+                ctx.arc(ox, oy, 3.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Mitochondria energy beans
+            for (let i = 0; i < mito; i++) {
+                const a = -microWorld.time * 1.2 + (i * Math.PI * 2) / Math.max(1, mito) + 0.6;
+                const mx = Math.cos(a) * (baseR * 0.42);
+                const my = Math.sin(a) * (baseR * 0.42);
+                ctx.save();
+                ctx.translate(mx, my);
+                ctx.rotate(a);
+                ctx.fillStyle = '#fe8019';
+                ctx.beginPath();
+                ctx.ellipse(0, 0, 5.5, 3, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // Nucleus core
+            if (nuc > 0) {
+                ctx.fillStyle = '#d3869b';
+                ctx.shadowColor = '#d3869b';
+                ctx.shadowBlur = 10;
+                ctx.beginPath();
+                ctx.arc(0, 0, 6 + nuc * 1.4, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#fbf1c7';
+                ctx.beginPath();
+                ctx.arc(-2, -2, 2.5, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                // Simple protoplasm center dot
+                ctx.fillStyle = '#ebdbb2';
+                ctx.beginPath();
+                ctx.arc(0, 0, 4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+
+        function renderCivWorld() {
+            // Season background tint
+            const seasonColors = [
+                { grass: '#4f7343', grassAlt: '#486b3d', tree: '#689d6a' }, // Spring
+                { grass: '#5d7c3c', grassAlt: '#547235', tree: '#79740e' }, // Summer
+                { grass: '#7a6939', grassAlt: '#6f5f32', tree: '#d65d0e' }, // Autumn
+                { grass: '#6e7b7e', grassAlt: '#657275', tree: '#83a598' }  // Winter
+            ];
+            const pal = seasonColors[state.seasonIdx] || seasonColors[0];
+
+            ctx.fillStyle = '#1e3a4c';
+            ctx.fillRect(0, 0, viewW, viewH);
+
+            // Apply Camera Transform
+            ctx.save();
+            ctx.translate(viewW / 2, viewH / 2);
+            ctx.scale(civWorld.zoom, civWorld.zoom);
+            ctx.translate(-civWorld.camX, -civWorld.camY);
+
+            // Draw Terrain Tiles
+            for (let y = 0; y < MAP_ROWS; y++) {
+                for (let x = 0; x < MAP_COLS; x++) {
+                    const t = civWorld.tiles[y][x];
+                    const px = x * TILE_SIZE;
+                    const py = y * TILE_SIZE;
+
+                    if (t === 'water') {
+                        const wave = Math.sin(civWorld.time * 2 + x * 0.7 + y * 0.5) * 4;
+                        ctx.fillStyle = '#244d61';
+                        ctx.fillRect(px, py, TILE_SIZE + 0.5, TILE_SIZE + 0.5);
+                        ctx.fillStyle = 'rgba(131, 165, 152, 0.25)';
+                        ctx.fillRect(px + 8 + wave, py + 16, 16, 3);
+                        continue;
+                    }
+
+                    // Grass base
+                    ctx.fillStyle = (x + y) % 2 === 0 ? pal.grass : pal.grassAlt;
+                    ctx.fillRect(px, py, TILE_SIZE + 0.5, TILE_SIZE + 0.5);
+
+                    // Subtle tile border when in build mode
+                    if (buildModeType) {
+                        ctx.strokeStyle = 'rgba(251, 241, 199, 0.14)';
+                        ctx.lineWidth = 1;
+                        ctx.strokeRect(px, py, TILE_SIZE, TILE_SIZE);
+                    }
+
+                    // Natural features
+                    if (t === 'forest') {
+                        const sway = Math.sin(civWorld.time * 2.2 + x + y) * 1.6;
+                        // Tree trunk
+                        ctx.fillStyle = '#50392a';
+                        ctx.fillRect(px + 19, py + 24, 6, 12);
+                        // Canopy
+                        ctx.fillStyle = pal.tree;
+                        ctx.beginPath();
+                        ctx.arc(px + 22 + sway, py + 19, 12, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillStyle = 'rgba(251, 241, 199, 0.12)';
+                        ctx.beginPath();
+                        ctx.arc(px + 18 + sway, py + 15, 5, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else if (t === 'rock') {
+                        ctx.fillStyle = '#7c6f64';
+                        ctx.beginPath();
+                        ctx.moveTo(px + 10, py + 32);
+                        ctx.lineTo(px + 18, py + 14);
+                        ctx.lineTo(px + 33, py + 18);
+                        ctx.lineTo(px + 36, py + 33);
+                        ctx.closePath();
+                        ctx.fill();
+                        ctx.fillStyle = '#a89984';
+                        ctx.beginPath();
+                        ctx.moveTo(px + 18, py + 14);
+                        ctx.lineTo(px + 26, py + 22);
+                        ctx.lineTo(px + 33, py + 18);
+                        ctx.closePath();
+                        ctx.fill();
+                    } else if (t === 'ore') {
+                        ctx.fillStyle = '#665c54';
+                        ctx.beginPath();
+                        ctx.arc(px + 22, py + 24, 13, 0, Math.PI * 2);
+                        ctx.fill();
+                        // Copper & iron sparkles
+                        ctx.fillStyle = '#fe8019';
+                        ctx.fillRect(px + 15, py + 19, 5, 5);
+                        ctx.fillStyle = '#fabd2f';
+                        ctx.fillRect(px + 24, py + 24, 5, 4);
+                    }
+                }
+            }
+
+            // Central Town Square / Campfire
+            const cx = Math.floor(MAP_COLS / 2) * TILE_SIZE;
+            const cy = Math.floor(MAP_ROWS / 2) * TILE_SIZE;
+            ctx.fillStyle = '#8b7765';
+            ctx.beginPath();
+            ctx.arc(cx + TILE_SIZE / 2, cy + TILE_SIZE / 2, 18, 0, Math.PI * 2);
+            ctx.fill();
+            // Animated fire / monument glow
+            const flicker = Math.sin(civWorld.time * 12) * 2;
+            ctx.fillStyle = '#fe8019';
+            ctx.beginPath();
+            ctx.arc(cx + TILE_SIZE / 2, cy + TILE_SIZE / 2, 7 + flicker * 0.4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fabd2f';
+            ctx.beginPath();
+            ctx.arc(cx + TILE_SIZE / 2, cy + TILE_SIZE / 2, 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Draw Placed 2D Buildings
+            for (const b of state.placedBuildings) {
+                drawCivBuilding(b);
+            }
+
+            // Build mode hover preview
+            if (buildModeType && civWorld.hoverTile.gx >= 0) {
+                const { gx, gy } = civWorld.hoverTile;
+                if (gy >= 0 && gy < MAP_ROWS && gx >= 0 && gx < MAP_COLS) {
+                    const tile = civWorld.tiles[gy][gx];
+                    const occupied = state.placedBuildings.some(b => b.gx === gx && b.gy === gy);
+                    const valid = tile !== 'water' && !occupied && !(gx === Math.floor(MAP_COLS / 2) && gy === Math.floor(MAP_ROWS / 2));
+                    ctx.fillStyle = valid ? 'rgba(184, 187, 38, 0.4)' : 'rgba(251, 73, 52, 0.45)';
+                    ctx.strokeStyle = valid ? '#b8bb26' : '#fb4934';
+                    ctx.lineWidth = 2;
+                    ctx.fillRect(gx * TILE_SIZE, gy * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+                    ctx.strokeRect(gx * TILE_SIZE, gy * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+                }
+            }
+
+            // Draw Animated 2D Citizens
+            const spColor = (state.species && SPECIES_LIST[state.species].color) || '#83a598';
+            for (const c of civWorld.citizens) {
+                const hop = Math.abs(Math.sin(c.bob)) * 3;
+                // Shadow
+                ctx.fillStyle = 'rgba(0,0,0,0.3)';
+                ctx.beginPath(); ctx.ellipse(c.x, c.y + 6, 5, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+                // Body
+                ctx.fillStyle = c.job === 'soldier' ? '#cc241d' : (c.job === 'professor' ? '#458588' : spColor);
+                ctx.beginPath(); ctx.arc(c.x, c.y - hop, 5.5, 0, Math.PI * 2); ctx.fill();
+                // Head
+                ctx.fillStyle = '#fbf1c7';
+                ctx.beginPath(); ctx.arc(c.x, c.y - 6 - hop, 3.8, 0, Math.PI * 2); ctx.fill();
+                // Helmet for soldier
+                if (c.job === 'soldier') {
+                    ctx.fillStyle = '#fabd2f';
+                    ctx.fillRect(c.x - 4, c.y - 11 - hop, 8, 3);
+                }
+            }
+
+            // Draw Raiders
+            for (const r of civWorld.raiders) {
+                ctx.fillStyle = 'rgba(0,0,0,0.35)';
+                ctx.beginPath(); ctx.ellipse(r.x, r.y + 7, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
+
+                ctx.fillStyle = r.hitFlash > 0 ? '#fbf1c7' : '#cc241d';
+                ctx.strokeStyle = '#1d2021';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath(); ctx.arc(r.x, r.y, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+                // HP Bar
+                const pct = Math.max(0, r.hp / r.maxHp);
+                ctx.fillStyle = '#1d2021';
+                ctx.fillRect(r.x - 12, r.y - 15, 24, 4);
+                ctx.fillStyle = '#fb4934';
+                ctx.fillRect(r.x - 12, r.y - 15, 24 * pct, 4);
+            }
+
+            // World-space particles & floating texts
+            drawParticles(true);
+            drawFloatingTexts(true);
+
+            ctx.restore();
+
+            // Screen-space Weather Overlay (Rain / Snow)
+            const wId = WEATHERS[state.weatherIdx].id;
+            if (wId === 'rain' || wId === 'storm') {
+                ctx.strokeStyle = 'rgba(131, 165, 152, 0.45)';
+                ctx.lineWidth = 1.4;
+                ctx.beginPath();
+                for (const d of civWorld.weatherDrops) {
+                    ctx.moveTo(d.x, d.y);
+                    ctx.lineTo(d.x - 4, d.y + d.size);
+                }
+                ctx.stroke();
+            } else if (wId === 'snow') {
+                ctx.fillStyle = 'rgba(251, 241, 199, 0.72)';
+                for (const d of civWorld.weatherDrops) {
+                    ctx.beginPath();
+                    ctx.arc(d.x, d.y, d.size * 0.6, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+        }
+
+        function drawCivBuilding(b) {
+            const px = b.gx * TILE_SIZE;
+            const py = b.gy * TILE_SIZE;
+            const def = BUILDINGS_DEF.find(d => d.id === b.type);
+            if (!def) return;
+
+            // Shadow
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+            ctx.fillRect(px + 5, py + 8, TILE_SIZE - 8, TILE_SIZE - 10);
+
+            if (b.type === 'farm') {
+                ctx.fillStyle = '#6b4f2b';
+                ctx.fillRect(px + 4, py + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+                // Swaying wheat rows
+                ctx.strokeStyle = '#fabd2f';
+                ctx.lineWidth = 2.5;
+                const sway = Math.sin(civWorld.time * 3 + b.gx) * 1.5;
+                for (let row = 0; row < 4; row++) {
+                    const ry = py + 10 + row * 8;
+                    ctx.beginPath();
+                    ctx.moveTo(px + 7, ry);
+                    ctx.lineTo(px + TILE_SIZE - 7 + sway, ry);
+                    ctx.stroke();
+                }
+            } else if (b.type === 'basic_housing' || b.type === 'cottage') {
+                // Walls
+                ctx.fillStyle = b.type === 'cottage' ? '#d5c4a1' : '#9c7853';
+                ctx.fillRect(px + 8, py + 18, TILE_SIZE - 16, TILE_SIZE - 22);
+                // Roof
+                ctx.fillStyle = b.type === 'cottage' ? '#cc241d' : '#d79921';
+                ctx.beginPath();
+                ctx.moveTo(px + 4, py + 20);
+                ctx.lineTo(px + TILE_SIZE / 2, py + 6);
+                ctx.lineTo(px + TILE_SIZE - 4, py + 20);
+                ctx.closePath();
+                ctx.fill();
+                // Door
+                ctx.fillStyle = '#3c3836';
+                ctx.fillRect(px + 19, py + 29, 6, 11);
+            } else if (b.type === 'missile_silo') {
+                ctx.fillStyle = '#504945';
+                ctx.fillRect(px + 5, py + 5, TILE_SIZE - 10, TILE_SIZE - 10);
+                ctx.fillStyle = '#1d2021';
+                ctx.beginPath(); ctx.arc(px + 22, py + 22, 13, 0, Math.PI * 2); ctx.fill();
+                // Rocket warhead tip
+                ctx.fillStyle = '#fb4934';
+                ctx.beginPath(); ctx.arc(px + 22, py + 22, 7, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = '#fabd2f';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(px + 5, py + 5, TILE_SIZE - 10, TILE_SIZE - 10);
+            } else {
+                // Stylized tile block with roof accent & icon
+                ctx.fillStyle = '#3c3836';
+                ctx.strokeStyle = def.color;
+                ctx.lineWidth = 2;
+                ctx.fillRect(px + 5, py + 6, TILE_SIZE - 10, TILE_SIZE - 12);
+                ctx.strokeRect(px + 5, py + 6, TILE_SIZE - 10, TILE_SIZE - 12);
+                // Top banner strip
+                ctx.fillStyle = def.color;
+                ctx.fillRect(px + 5, py + 6, TILE_SIZE - 10, 6);
+                // Emoji icon centered
+                ctx.font = '18px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(def.icon, px + TILE_SIZE / 2, py + TILE_SIZE / 2 + 3);
+            }
+        }
+
+        function drawParticles(worldFlag) {
+            for (const p of particles) {
+                if (!!p.isWorld !== worldFlag) continue;
+                ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+        }
+
+        function drawFloatingTexts(worldFlag) {
+            ctx.font = 'bold 12px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            for (const f of floatingTexts) {
+                if (!!f.isWorld !== worldFlag) continue;
+                ctx.globalAlpha = Math.max(0, f.life / f.maxLife);
+                ctx.fillStyle = '#1d2021';
+                ctx.fillText(f.text, f.x + 1, f.y + 1);
+                ctx.fillStyle = f.color;
+                ctx.fillText(f.text, f.x, f.y);
+            }
+            ctx.globalAlpha = 1;
+        }
+
+        // =========================================================================
+        // 8. CANVAS INTERACTIONS (MOUSE + TOUCH + DRAG PAN + CLICK GATHER/BUILD)
+        // =========================================================================
+
+        function screenToWorld(sx, sy) {
+            return {
+                wx: (sx - viewW / 2) / civWorld.zoom + civWorld.camX,
+                wy: (sy - viewH / 2) / civWorld.zoom + civWorld.camY
+            };
+        }
+
+        function getCanvasCoords(evt) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+            const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+            return { x: clientX - rect.left, y: clientY - rect.top };
+        }
+
+        function handleCanvasDown(evt) {
+            AudioFX.init();
+            const pos = getCanvasCoords(evt);
+            pointer.x = pos.x;
+            pointer.y = pos.y;
+            pointer.down = true;
+            pointer.active = true;
+            pointer.dragStartX = pos.x;
+            pointer.dragStartY = pos.y;
+            pointer.dragged = false;
+        }
+
+        function handleCanvasMove(evt) {
+            const pos = getCanvasCoords(evt);
+            if (state.phase === 1) {
+                pointer.x = pos.x;
+                pointer.y = pos.y;
+                pointer.active = true;
+            } else {
+                // Phase 2 hover & camera drag
+                const { wx, wy } = screenToWorld(pos.x, pos.y);
+                civWorld.hoverTile.gx = Math.floor(wx / TILE_SIZE);
+                civWorld.hoverTile.gy = Math.floor(wy / TILE_SIZE);
+
+                if (pointer.down) {
+                    const dx = pos.x - pointer.x;
+                    const dy = pos.y - pointer.y;
+                    if (Math.hypot(pos.x - pointer.dragStartX, pos.y - pointer.dragStartY) > 6) {
+                        pointer.dragged = true;
+                    }
+                    civWorld.camX -= dx / civWorld.zoom;
+                    civWorld.camY -= dy / civWorld.zoom;
+                }
+                pointer.x = pos.x;
+                pointer.y = pos.y;
+            }
+        }
+
+        function handleCanvasUp() {
+            if (!pointer.down) return;
+            pointer.down = false;
+
+            if (state.phase === 2 && !pointer.dragged) {
+                handleCivMapClick(pointer.x, pointer.y);
+            }
+        }
+
+        function handleCivMapClick(sx, sy) {
+            const { wx, wy } = screenToWorld(sx, sy);
+
+            // 1. Check click on raiders first!
+            for (const r of civWorld.raiders) {
+                if (Math.hypot(wx - r.x, wy - r.y) < 26) {
+                    r.hp -= 24 * getSpeciesMod('combat');
+                    r.hitFlash = 0.16;
+                    AudioFX.playHit();
+                    spawnBurst(r.x, r.y, '#fabd2f', 7, true);
+                    addFloatingText(r.x, r.y - 12, '⚔️ Đánh!', '#fabd2f', true);
+                    return;
+                }
+            }
+
+            const gx = Math.floor(wx / TILE_SIZE);
+            const gy = Math.floor(wy / TILE_SIZE);
+            if (gx < 0 || gy < 0 || gx >= MAP_COLS || gy >= MAP_ROWS) return;
+
+            // 2. If in Build Mode, place building on clicked tile
+            if (buildModeType) {
+                const ok = placeBuildingOnMap(buildModeType, gx, gy, false);
+                if (ok) {
+                    // Stay in build mode only if user can still afford another
+                    const def = BUILDINGS_DEF.find(b => b.id === buildModeType);
+                    if (!def || !canAfford(getBuildingCost(def))) {
+                        setBuildMode(null);
+                    }
+                }
+                return;
+            }
+
+            // 3. Otherwise click terrain or building to manually gather!
+            const tile = civWorld.tiles[gy][gx];
+            const bldg = state.placedBuildings.find(b => b.gx === gx && b.gy === gy);
+
+            if (bldg) {
+                if (bldg.type === 'farm') manualGatherCiv('food', wx, wy);
+                else if (bldg.type === 'lumber_yard') manualGatherCiv('lumber', wx, wy);
+                else if (bldg.type === 'rock_quarry') manualGatherCiv('stone', wx, wy);
+                else if (bldg.type === 'mine') manualGatherCiv('ore', wx, wy);
+                else {
+                    addFloatingText(wx, wy, '✨ Tăng tốc!', '#83a598', true);
+                    state.res.money = Math.min(state.caps.money, state.res.money + 3);
+                    AudioFX.playPickup('C5');
+                }
+            } else if (tile === 'forest') {
+                manualGatherCiv('lumber', wx, wy);
+            } else if (tile === 'rock') {
+                manualGatherCiv('stone', wx, wy);
+            } else if (tile === 'ore') {
+                manualGatherCiv('ore', wx, wy);
+            } else if (tile === 'grass' || tile === 'cleared') {
+                manualGatherCiv('food', wx, wy);
+            }
+        }
+
+        function setBuildMode(typeId) {
+            buildModeType = typeId;
+            const banner = document.getElementById('ui-build-banner');
+            if (typeId) {
+                const def = BUILDINGS_DEF.find(b => b.id === typeId);
+                document.getElementById('ui-build-label').textContent = `Chạm ô đất trên bản đồ để đặt ${def.icon} ${def.name}`;
+                banner.classList.remove('hidden');
+            } else {
+                banner.classList.add('hidden');
+            }
+        }
+
+        // =========================================================================
+        // 9. UI RENDERING & FORMATTING
+        // =========================================================================
+
+        function fmtNum(n) {
+            if (n === undefined || isNaN(n)) return '0';
+            if (Math.abs(n) >= 10000) return (n / 1000).toFixed(1) + 'k';
+            if (Math.abs(n) >= 100) return Math.floor(n).toString();
+            return (Math.round(n * 10) / 10).toString();
+        }
+
+        function formatCostBadges(costObj) {
+            return Object.entries(costObj).map(([k, v]) => {
+                const meta = RESOURCES_META[k] || { name: k, icon: '' };
+                const has = (state.res[k] || 0) >= v;
+                const cls = has ? 'text-[#b8bb26] bg-[#1d2021]' : 'text-[#fb4934] bg-[#1d2021]';
+                return `<span class="${cls} px-1.5 py-0.5 rounded font-mono-num text-[11px] border border-[#3c3836]">${meta.icon} ${fmtNum(v)}</span>`;
+            }).join(' ');
+        }
+
+        function renderTopAndResources() {
+            // Header badges
+            const eraLabel = state.phase === 1
+                ? 'Nguyên Sinh'
+                : (state.tech.nuclear ? 'Nguyên Tử' : state.tech.electricity ? 'Công Nghiệp' : state.tech.mining ? 'Đồ Đồng & Sắt' : 'Bộ Lạc');
+            document.getElementById('ui-era-badge').textContent = eraLabel;
+            document.getElementById('ui-species-badge').textContent = state.species ? SPECIES_LIST[state.species].name : 'Nguyên sinh chất';
+            document.getElementById('ui-calendar').textContent = `Năm ${state.year} · Ngày ${state.day} · ${SEASONS[state.seasonIdx]}`;
+            document.getElementById('ui-weather').textContent = WEATHERS[state.weatherIdx].name;
+            document.getElementById('ui-plasmids').textContent = state.plasmids;
+            document.getElementById('btn-speed').textContent = `⏩ ${state.speed}x`;
+
+            const civStatsEl = document.getElementById('ui-civ-stats');
+            if (state.phase === 2) {
+                civStatsEl.classList.remove('hidden');
+                civStatsEl.classList.add('flex');
+                document.getElementById('ui-morale').textContent = `${state.morale}%`;
+                document.getElementById('ui-power').textContent = `${state.powerNet >= 0 ? '+' : ''}${state.powerNet} MW`;
+                document.getElementById('ui-power').className = state.powerNet < 0 ? 'text-[#fb4934] font-bold' : '';
+                document.getElementById('ui-pop').textContent = `${state.population}/${state.maxPop}`;
+            } else {
+                civStatsEl.classList.add('hidden');
+                civStatsEl.classList.remove('flex');
+            }
+
+            // Objective text
+            const objEl = document.getElementById('ui-objective-text');
+            if (state.phase === 1) {
+                if (!state.evo.membrane) objEl.textContent = 'Di chuyển tế bào thu thập RNA & nâng cấp Màng Tế Bào!';
+                else if (!state.evo.nucleus) objEl.textContent = 'Nâng cấp Bào Quan & Nhân Tế Bào để tự động sinh RNA/DNA.';
+                else if (!state.evo.multicellular) objEl.textContent = 'Tiến hóa lên Nhân Thực, Ty Thể & Sinh Sản Hữu Tính để tạo đội tế bào con!';
+                else objEl.textContent = 'Đánh thức Tri Giác (Sentience) để lên đất liền lập nên Văn Minh 2D!';
+            } else {
+                if (!state.tech.writing) objEl.textContent = 'Chạm rừng/đá trên bản đồ để thu thập, xây Nhà & nghiên cứu Chữ Viết!';
+                else if (!state.tech.electricity) objEl.textContent = 'Xây Thư Viện, Hầm Mỏ, Lò Luyện Kim và tiến tới Điện Năng!';
+                else if (!state.tech.mad) objEl.textContent = 'Khai thác Uranium, xây 2 Hầm Tên Lửa & nghiên cứu M.A.D. để Prestige!';
+                else objEl.textContent = 'Bạn đã mở khóa M.A.D.! Xây 2 Hầm Tên Lửa và kích hoạt để nhận Plasmids vĩnh viễn!';
+            }
+
+            // Resource strip
+            const strip = document.getElementById('ui-resource-strip');
+            const visibleKeys = state.phase === 1
+                ? ['rna', 'dna']
+                : ['food', 'lumber', 'stone', 'money', 'knowledge',
+                   ...(state.tech.mining ? ['copper', 'iron'] : []),
+                   ...(state.tech.smelting ? ['cement', 'steel'] : []),
+                   ...(state.tech.nuclear ? ['uranium'] : []),
+                   ...(state.tech.crafting ? ['plywood', 'brick', 'wrought'] : [])];
+
+            strip.innerHTML = visibleKeys.map(k => {
+                const m = RESOURCES_META[k];
+                const val = state.res[k] || 0;
+                const cap = state.caps[k];
+                const rate = state.rates[k] || 0;
+                const rateColor = rate > 0 ? 'text-[#b8bb26]' : (rate < 0 ? 'text-[#fb4934]' : 'text-[#928374]');
+                const rateStr = rate !== 0 ? `${rate > 0 ? '+' : ''}${rate.toFixed(1)}/s` : '';
+                return `
+                    <div class="shrink-0 bg-[#282828] border border-[#3c3836] rounded-xl px-2.5 py-1 flex items-center gap-2">
+                        <span class="text-sm">${m.icon}</span>
+                        <div class="leading-tight">
+                            <div class="text-[10px] text-[#a89984] font-semibold">${m.name}</div>
+                            <div class="font-mono-num text-xs font-bold flex items-center gap-1.5">
+                                <span style="color:${m.color}">${fmtNum(val)}${cap ? `<span class="text-[#7c6f64] font-normal">/${fmtNum(cap)}</span>` : ''}</span>
+                                ${rateStr ? `<span class="text-[10px] ${rateColor}">${rateStr}</span>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderActionButtons() {
+            const box = document.getElementById('ui-action-buttons');
+            const camCtrl = document.getElementById('ui-camera-controls');
+            const hint = document.getElementById('ui-canvas-hint');
+
+            if (state.phase === 1) {
+                camCtrl.classList.add('hidden');
+                camCtrl.classList.remove('flex');
+                hint.textContent = 'Di chuột / Chạm hoặc WASD để bơi ăn RNA & DNA';
+                box.innerHTML = `
+                    <button id="act-rna" class="game-btn-primary px-4 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-1.5">
+                        🧬 Hấp thụ RNA
+                    </button>
+                    <button id="act-dna" class="game-btn-accent px-4 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-1.5">
+                        🧪 Tổng hợp DNA (2 RNA)
+                    </button>
+                `;
+                document.getElementById('act-rna').onclick = () => manualCollectMicro('rna');
+                document.getElementById('act-dna').onclick = () => manualCollectMicro('dna');
+            } else {
+                camCtrl.classList.remove('hidden');
+                camCtrl.classList.add('flex');
+                hint.textContent = 'Kéo bản đồ để di chuyển · Chạm rừng/đá/làng để khai thác';
+                box.innerHTML = `
+                    <button id="act-food" class="game-btn px-3 py-2 rounded-xl text-xs font-bold">🌾 Hái lượm</button>
+                    <button id="act-lumber" class="game-btn px-3 py-2 rounded-xl text-xs font-bold">🪵 Chặt gỗ</button>
+                    <button id="act-stone" class="game-btn px-3 py-2 rounded-xl text-xs font-bold">🪨 Đập đá</button>
+                    ${state.tech.mad ? `<button id="act-mad" class="game-btn-danger px-3 py-2 rounded-xl text-xs font-bold">☢️ Kích hoạt M.A.D.</button>` : ''}
+                `;
+                document.getElementById('act-food').onclick = () => manualGatherCiv('food');
+                document.getElementById('act-lumber').onclick = () => manualGatherCiv('lumber');
+                document.getElementById('act-stone').onclick = () => manualGatherCiv('stone');
+                const madBtn = document.getElementById('act-mad');
+                if (madBtn) madBtn.onclick = confirmMadLaunch;
+            }
+        }
+
+        function renderMainTab() {
+            const el = document.getElementById('tab-main');
+            const tabLabel = document.getElementById('tab-main-label');
+            const tabCivics = document.getElementById('tab-btn-civics');
+            const tabRes = document.getElementById('tab-btn-research');
+
+            if (state.phase === 1) {
+                tabLabel.textContent = 'Tiến hóa';
+                tabCivics.classList.add('hidden');
+                tabRes.classList.add('hidden');
+
+                el.innerHTML = EVOLUTION_UPGRADES.filter(u => u.requires(state)).map(u => {
+                    const lv = state.evo[u.id] || 0;
+                    const maxed = lv >= u.maxLevel;
+                    const cost = maxed ? {} : u.cost(lv);
+                    const afford = !maxed && canAfford(cost);
+                    return `
+                        <div class="p-3 rounded-xl bg-[#1d2021] border ${afford ? 'pulse-ready' : 'border-[#3c3836]'} transition">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xl">${u.icon}</span>
+                                    <div>
+                                        <div class="text-sm font-bold text-[#fbf1c7]">${u.name}</div>
+                                        <div class="text-[11px] text-[#a89984]">Cấp ${lv} / ${u.maxLevel}</div>
+                                    </div>
+                                </div>
+                                ${maxed
+                                    ? `<span class="text-xs font-bold text-[#b8bb26] px-2 py-1 rounded-lg bg-[#282828]">✓ Đã đạt</span>`
+                                    : `<button data-evo="${u.id}" ${afford ? '' : 'disabled'} class="buy-evo-btn ${u.id === 'sentience' ? 'game-btn-accent' : 'game-btn-primary'} px-3 py-1.5 rounded-xl text-xs">Tiến hóa</button>`
+                                }
+                            </div>
+                            <p class="text-xs text-[#d5c4a1] mt-1.5">${u.desc}</p>
+                            ${!maxed ? `<div class="mt-2 flex flex-wrap gap-1.5">${formatCostBadges(cost)}</div>` : ''}
+                        </div>
+                    `;
+                }).join('');
+
+                el.querySelectorAll('.buy-evo-btn').forEach(btn => {
+                    btn.onclick = () => buyEvolution(btn.dataset.evo);
+                });
+            } else {
+                tabLabel.textContent = 'Xây dựng';
+                tabCivics.classList.remove('hidden');
+                tabRes.classList.remove('hidden');
+
+                el.innerHTML = `
+                    <div class="text-[11px] text-[#a89984] bg-[#1d2021] p-2 rounded-xl border border-[#3c3836]">
+                        💡 Nhấn <strong class="text-[#b8bb26]">Xây nhanh</strong> để đặt tự động, hoặc <strong class="text-[#fe8019]">Đặt lên bản đồ</strong> để tự chọn vị trí 2D!
+                    </div>
+                ` + BUILDINGS_DEF.filter(b => b.unlock(state)).map(b => {
+                    const count = state.buildings[b.id] || 0;
+                    const maxed = b.maxCount && count >= b.maxCount;
+                    const cost = getBuildingCost(b);
+                    const afford = !maxed && canAfford(cost);
+                    return `
+                        <div class="p-3 rounded-xl bg-[#1d2021] border ${afford ? 'border-[#689d6a]' : 'border-[#3c3836]'}">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xl">${b.icon}</span>
+                                    <div>
+                                        <div class="text-sm font-bold text-[#fbf1c7]">${b.name} <span class="font-mono-num text-xs text-[#fabd2f]">x${count}</span></div>
+                                        ${b.powerUse ? `<div class="text-[10px] text-[#83a598]">⚡ Tiêu thụ ${b.powerUse} MW</div>` : ''}
+                                    </div>
+                                </div>
+                                ${maxed
+                                    ? `<span class="text-xs font-bold text-[#b8bb26]">Tối đa</span>`
+                                    : `<div class="flex gap-1.5">
+                                        <button data-build-auto="${b.id}" ${afford ? '' : 'disabled'} class="game-btn-primary px-2.5 py-1.5 rounded-lg text-[11px]">Xây nhanh</button>
+                                        <button data-build-place="${b.id}" ${afford ? '' : 'disabled'} class="game-btn px-2 py-1.5 rounded-lg text-[11px]" title="Chọn vị trí trên bản đồ 2D">📍</button>
+                                       </div>`
+                                }
+                            </div>
+                            <p class="text-xs text-[#a89984] mt-1">${b.desc}</p>
+                            ${!maxed ? `<div class="mt-2 flex flex-wrap gap-1.5">${formatCostBadges(cost)}</div>` : ''}
+                        </div>
+                    `;
+                }).join('');
+
+                el.querySelectorAll('[data-build-auto]').forEach(btn => {
+                    btn.onclick = () => placeBuildingOnMap(btn.dataset.buildAuto);
+                });
+                el.querySelectorAll('[data-build-place]').forEach(btn => {
+                    btn.onclick = () => setBuildMode(btn.dataset.buildPlace);
+                });
+            }
+        }
+
+        function renderCivicsTab() {
+            const el = document.getElementById('tab-civics');
+            if (state.phase !== 2) return;
+
+            const assigned = Object.values(state.jobs).reduce((a, b) => a + b, 0);
+            const idle = Math.max(0, Math.floor(state.population) - assigned);
+
+            let html = `
+                <!-- Population & Idle Summary -->
+                <div class="p-3 rounded-xl bg-[#1d2021] border border-[#3c3836] flex items-center justify-between">
+                    <div>
+                        <div class="text-xs font-bold text-[#fbf1c7]">Dân cư nhàn rỗi</div>
+                        <div class="text-[11px] text-[#a89984]">Phân công để thấy dân đi làm trên bản đồ 2D</div>
+                    </div>
+                    <div class="font-mono-num text-lg font-extrabold text-[#b8bb26]">${idle} <span class="text-xs text-[#a89984]">/ ${state.population}</span></div>
+                </div>
+
+                <!-- Jobs List -->
+                <div class="space-y-1.5">
+                    ${JOBS_DEF.filter(j => j.unlock(state)).map(j => {
+                        const cnt = state.jobs[j.id] || 0;
+                        const maxNote = j.id === 'soldier' ? ` / ${(state.buildings.barracks || 0) * 3}` : '';
+                        return `
+                            <div class="p-2.5 rounded-xl bg-[#1d2021] border border-[#3c3836] flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-lg">${j.icon}</span>
+                                    <div>
+                                        <div class="text-xs font-bold text-[#fbf1c7]">${j.name}</div>
+                                        <div class="text-[10px] text-[#a89984]">${j.desc}</div>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <button data-job-dec="${j.id}" ${cnt <= 0 ? 'disabled' : ''} class="game-btn w-7 h-7 rounded-lg font-bold text-sm">−</button>
+                                    <span class="font-mono-num text-xs font-bold w-10 text-center">${cnt}${maxNote}</span>
+                                    <button data-job-inc="${j.id}" ${idle <= 0 ? 'disabled' : ''} class="game-btn w-7 h-7 rounded-lg font-bold text-sm">+</button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+
+            // Tax Control
+            if (state.tech.currency) {
+                html += `
+                    <div class="p-3 rounded-xl bg-[#1d2021] border border-[#3c3836] space-y-2">
+                        <div class="flex items-center justify-between text-xs font-bold">
+                            <span>🪙 Thuế suất (Tax Rate)</span>
+                            <span class="font-mono-num text-[#fabd2f]">${state.taxRate}%</span>
+                        </div>
+                        <input id="tax-slider" type="range" min="0" max="40" step="5" value="${state.taxRate}" class="w-full accent-[#fabd2f]">
+                        <div class="flex justify-between text-[10px] text-[#a89984]">
+                            <span>0% (Tinh thần cao)</span>
+                            <span>Thu nhập: +$${fmtNum(state.rates.money || 0)}/s</span>
+                            <span>40% (Nhiều $)</span>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Crafting Bench
+            if (state.tech.crafting) {
+                html += `
+                    <div class="space-y-1.5">
+                        <div class="text-xs font-bold text-[#fabd2f] pt-1">🔨 Xưởng Chế Tác (Crafting)</div>
+                        ${CRAFT_RECIPES.map(r => {
+                            const afford1 = canAfford(r.cost);
+                            return `
+                                <div class="p-2.5 rounded-xl bg-[#1d2021] border border-[#3c3836] flex items-center justify-between gap-2">
+                                    <div>
+                                        <div class="text-xs font-bold text-[#fbf1c7]">${r.icon} ${r.name} <span class="font-mono-num text-[#d79921]">(${fmtNum(state.res[r.id] || 0)})</span></div>
+                                        <div class="mt-1 flex flex-wrap gap-1">${formatCostBadges(r.cost)}</div>
+                                    </div>
+                                    <div class="flex gap-1">
+                                        <button data-craft="${r.id}" data-amt="1" ${afford1 ? '' : 'disabled'} class="game-btn-accent px-2.5 py-1.5 rounded-lg text-xs">+1</button>
+                                        <button data-craft="${r.id}" data-amt="5" class="game-btn px-2 py-1.5 rounded-lg text-xs">+5</button>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+            }
+
+            el.innerHTML = html;
+
+            el.querySelectorAll('[data-job-inc]').forEach(b => b.onclick = () => adjustJob(b.dataset.jobInc, 1));
+            el.querySelectorAll('[data-job-dec]').forEach(b => b.onclick = () => adjustJob(b.dataset.jobDec, -1));
+            el.querySelectorAll('[data-craft]').forEach(b => b.onclick = () => craftItem(b.dataset.craft, parseInt(b.dataset.amt, 10)));
+            const taxSlider = document.getElementById('tax-slider');
+            if (taxSlider) {
+                taxSlider.oninput = (e) => {
+                    state.taxRate = parseInt(e.target.value, 10);
+                    recalculateEconomy();
+                    renderCivicsTab();
+                    renderTopAndResources();
+                };
+            }
+        }
+
+        function renderResearchTab() {
+            const el = document.getElementById('tab-research');
+            if (state.phase !== 2) return;
+
+            const available = RESEARCH_DEF.filter(t => !state.tech[t.id] && t.req(state));
+            const completed = RESEARCH_DEF.filter(t => state.tech[t.id]);
+
+            let html = '';
+            if (available.length === 0) {
+                html += `<div class="p-4 text-center text-xs text-[#b8bb26] bg-[#1d2021] rounded-xl border border-[#3c3836]">🎉 Bạn đã hoàn thành tất cả nghiên cứu hiện có!</div>`;
+            } else {
+                html += available.map(t => {
+                    const afford = canAfford(t.cost);
+                    return `
+                        <div class="p-3 rounded-xl bg-[#1d2021] border ${afford ? 'pulse-ready' : 'border-[#3c3836]'}">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xl">${t.icon}</span>
+                                    <div class="text-sm font-bold text-[#fbf1c7]">${t.name}</div>
+                                </div>
+                                <button data-tech="${t.id}" ${afford ? '' : 'disabled'} class="game-btn-primary px-3 py-1.5 rounded-xl text-xs">Nghiên cứu</button>
+                            </div>
+                            <p class="text-xs text-[#a89984] mt-1">${t.desc}</p>
+                            <div class="mt-2 flex flex-wrap gap-1.5">${formatCostBadges(t.cost)}</div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            if (completed.length > 0) {
+                html += `
+                    <div class="pt-2">
+                        <div class="text-[11px] font-bold text-[#a89984] mb-1.5">Đã hoàn thành (${completed.length}/${RESEARCH_DEF.length})</div>
+                        <div class="flex flex-wrap gap-1.5">
+                            ${completed.map(t => `<span class="text-[11px] px-2 py-1 rounded-lg bg-[#1d2021] border border-[#504945] text-[#8ec07c]">${t.icon} ${t.name.split(' (')[0]}</span>`).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            el.innerHTML = html;
+            el.querySelectorAll('[data-tech]').forEach(btn => {
+                btn.onclick = () => buyResearch(btn.dataset.tech);
+            });
+        }
+
+        function renderLogTab() {
+            const list = document.getElementById('ui-log-list');
+            const colorMap = {
+                info: 'text-[#ebdbb2] border-[#3c3836]',
+                good: 'text-[#b8bb26] border-[#689d6a]/50',
+                major: 'text-[#fabd2f] border-[#fabd2f]/60 font-bold',
+                danger: 'text-[#fb4934] border-[#fb4934]/60'
+            };
+            list.innerHTML = state.logs.map(l => `
+                <div class="p-2 rounded-lg bg-[#1d2021] border ${colorMap[l.type] || colorMap.info}">
+                    <span class="font-mono-num text-[10px] text-[#928374] mr-1.5">[${l.time}]</span>
+                    <span>${l.text}</span>
+                </div>
+            `).join('');
+        }
+
+        function switchTab(tabId) {
+            activeTab = tabId;
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.tab === tabId);
+            });
+            ['main', 'civics', 'research', 'log'].forEach(id => {
+                document.getElementById(`tab-${id}`).classList.toggle('hidden', id !== tabId);
+            });
+            renderAllUI();
+        }
+
+        function renderAllUI() {
+            renderTopAndResources();
+            renderActionButtons();
+            if (activeTab === 'main') renderMainTab();
+            else if (activeTab === 'civics') renderCivicsTab();
+            else if (activeTab === 'research') renderResearchTab();
+            else if (activeTab === 'log') renderLogTab();
+        }
+
+        // =========================================================================
+        // 10. MODAL & SAVE / LOAD SYSTEM
+        // =========================================================================
+
+        function openModal(title, bodyHtml, actions = []) {
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-body').innerHTML = bodyHtml;
+            const actEl = document.getElementById('modal-actions');
+            actEl.innerHTML = '';
+            actions.forEach(a => {
+                const btn = document.createElement('button');
+                btn.className = `${a.cls || 'game-btn'} px-4 py-2 rounded-xl text-xs font-bold`;
+                btn.textContent = a.label;
+                btn.onclick = a.onClick;
+                actEl.appendChild(btn);
+            });
+            document.getElementById('modal-overlay').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('modal-overlay').classList.add('hidden');
+        }
+
+        function saveGame(notify = true) {
+            try {
+                const payload = {
+                    state,
+                    tiles: state.phase === 2 ? civWorld.tiles : null
+                };
+                localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+                if (notify) showToast('💾 Đã lưu tiến trình game!', '#8ec07c');
+            } catch (e) {
+                console.warn('Save failed:', e);
+            }
+        }
+
+        function loadGame() {
+            try {
+                const raw = localStorage.getItem(SAVE_KEY);
+                if (!raw) return false;
+                const parsed = JSON.parse(raw);
+                if (!parsed || !parsed.state) return false;
+                state = Object.assign(createFreshState(), parsed.state);
+                if (state.phase === 2) {
+                    if (parsed.tiles && parsed.tiles.length === MAP_ROWS) {
+                        civWorld.tiles = parsed.tiles;
+                    } else {
+                        generateCivMap();
+                    }
+                    syncCivCitizens();
+                    initWeatherDrops();
+                } else {
+                    initMicroWorld();
+                }
+                recalculateEconomy();
+                return true;
+            } catch (e) {
+                console.warn('Load failed:', e);
+                return false;
+            }
+        }
+
+        function openSettingsModal() {
+            openModal(
+                '⚙️ Tùy chọn & Hướng dẫn Evolve 2D',
+                `<div class="space-y-2 text-xs text-[#d5c4a1]">
+                    <p><strong class="text-[#b8bb26]">Giai đoạn 1 — Kỷ Nguyên Sinh Học:</strong> Điều khiển tế bào nguyên sinh bằng chuột/chạm hoặc phím WASD để hấp thụ RNA & DNA. Tiến hóa Màng, Bào Quan, Nhân, Ty Thể và đánh thức Tri Giác.</p>
+                    <p><strong class="text-[#fabd2f]">Giai đoạn 2 — Kỷ Nguyên Văn Minh:</strong> Xây dựng làng mạc 2D trên bản đồ, phân công dân cư, nghiên cứu từ Nông Nghiệp tới Hạt Nhân & kích hoạt <strong>M.A.D.</strong> để nhận Plasmids tăng sức mạnh vĩnh viễn!</p>
+                    <div class="p-2.5 rounded-xl bg-[#1d2021] border border-[#3c3836] flex justify-between items-center mt-2">
+                        <span>Số lần Prestige M.A.D.: <strong class="text-[#d3869b]">${state.resets}</strong></span>
+                        <span>Plasmids: <strong class="text-[#d3869b]">🧬 ${state.plasmids} (+${state.plasmids * 3}%)</strong></span>
+                    </div>
+                 </div>`,
+                [
+                    { label: 'Đóng', cls: 'game-btn', onClick: closeModal },
+                    {
+                        label: '🗑️ Xóa dữ liệu (Hard Reset)',
+                        cls: 'game-btn-danger',
+                        onClick: () => {
+                            localStorage.removeItem(SAVE_KEY);
+                            state = createFreshState();
+                            civWorld.raiders = [];
+                            buildModeType = null;
+                            initMicroWorld();
+                            recalculateEconomy();
+                            switchTab('main');
+                            closeModal();
+                            showToast('Đã khởi động lại từ đầu!', '#fb4934');
+                        }
+                    }
+                ]
+            );
+        }
+
+        // =========================================================================
+        // 11. RESPONSIVE CANVAS RESIZING & EVENT WIRING
+        // =========================================================================
+
+        function resizeCanvas() {
+            const wrapper = document.getElementById('canvas-wrapper');
+            const rect = wrapper.getBoundingClientRect();
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+            viewW = Math.max(280, Math.floor(rect.width));
+            viewH = Math.max(240, Math.floor(rect.height));
+            canvas.width = Math.floor(viewW * dpr);
+            canvas.height = Math.floor(viewH * dpr);
+            if (state.phase === 2) initWeatherDrops();
+            renderCanvas();
+        }
+
+        function bindEvents() {
+            window.addEventListener('resize', resizeCanvas);
+
+            // Keyboard
+            window.addEventListener('keydown', e => {
+                keys[e.code] = true;
+                if (e.code === 'Escape' && buildModeType) setBuildMode(null);
+            });
+            window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+            // Canvas Mouse & Touch
+            canvas.addEventListener('mousedown', handleCanvasDown);
+            window.addEventListener('mousemove', handleCanvasMove);
+            window.addEventListener('mouseup', handleCanvasUp);
+            canvas.addEventListener('mouseleave', () => { pointer.active = false; civWorld.hoverTile = { gx: -1, gy: -1 }; });
+
+            canvas.addEventListener('touchstart', (e) => { e.preventDefault(); handleCanvasDown(e); }, { passive: false });
+            canvas.addEventListener('touchmove', (e) => { e.preventDefault(); handleCanvasMove(e); }, { passive: false });
+            canvas.addEventListener('touchend', (e) => { e.preventDefault(); handleCanvasUp(e); pointer.active = false; }, { passive: false });
+
+            // Mouse wheel zoom in Phase 2
+            canvas.addEventListener('wheel', (e) => {
+                if (state.phase !== 2) return;
+                e.preventDefault();
+                const delta = e.deltaY > 0 ? -0.1 : 0.1;
+                civWorld.zoom = Math.max(0.65, Math.min(1.85, civWorld.zoom + delta));
+            }, { passive: false });
+
+            // Tabs
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.onclick = () => switchTab(btn.dataset.tab);
+            });
+
+            // Header buttons
+            document.getElementById('btn-speed').onclick = () => {
+                state.speed = state.speed === 1 ? 2 : 1;
+                renderTopAndResources();
+            };
+            document.getElementById('btn-sound').onclick = (e) => {
+                AudioFX.enabled = !AudioFX.enabled;
+                e.target.textContent = AudioFX.enabled ? '🔊' : '🔇';
+            };
+            document.getElementById('btn-save').onclick = () => saveGame(true);
+            document.getElementById('btn-reset-menu').onclick = openSettingsModal;
+            document.getElementById('modal-close').onclick = closeModal;
+            document.getElementById('btn-clear-log').onclick = () => { state.logs = []; renderLogTab(); };
+            document.getElementById('btn-cancel-build').onclick = () => setBuildMode(null);
+
+            // Camera controls
+            document.getElementById('btn-zoom-in').onclick = () => { civWorld.zoom = Math.min(1.85, civWorld.zoom + 0.15); };
+            document.getElementById('btn-zoom-out').onclick = () => { civWorld.zoom = Math.max(0.65, civWorld.zoom - 0.15); };
+            document.getElementById('btn-cam-center').onclick = () => {
+                civWorld.camX = (Math.floor(MAP_COLS / 2) + 0.5) * TILE_SIZE;
+                civWorld.camY = (Math.floor(MAP_ROWS / 2) + 0.5) * TILE_SIZE;
+                civWorld.zoom = 1.0;
+            };
+        }
+
+        // =========================================================================
+        // 12. MAIN GAME LOOP (STARTED ON window.onload)
+        // =========================================================================
+        let lastTime = 0;
+        let uiTimer = 0;
+        let saveTimer = 0;
+
+        function gameLoop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = Math.min(0.1, (timestamp - lastTime) / 1000);
+            lastTime = timestamp;
+
+            tickSimulation(dt);
+            updateWorld(dt);
+            renderCanvas();
+
+            // Refresh HUD smoothly (~4 times/sec) so buttons update affordability live
+            uiTimer += dt;
+            if (uiTimer >= 0.25 || uiDirty) {
+                uiTimer = 0;
+                uiDirty = false;
+                renderTopAndResources();
+                if (activeTab === 'main') renderMainTab();
+                else if (activeTab === 'civics') renderCivicsTab();
+                else if (activeTab === 'research') renderResearchTab();
+            }
+
+            // Auto-save every 15s
+            saveTimer += dt;
+            if (saveTimer >= 15) {
+                saveTimer = 0;
+                saveGame(false);
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = function () {
+            bindEvents();
+            resizeCanvas();
+            if (!loadGame()) {
+                initMicroWorld();
+                recalculateEconomy();
+            }
+            renderAllUI();
+            renderLogTab();
+            requestAnimationFrame(gameLoop);
+        };
+    })();
+    </script>
+</body>
+</html>
