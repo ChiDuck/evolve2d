@@ -1,6 +1,8 @@
 import { loc } from '../i18n/index.js';
 import { isAcceleratedActive } from '../core/clock.js';
 import { GENUS_DEF, SPECIES_DEF } from '../data/species.js';
+import { computeSettlementTier } from '../systems/planetaryBuildings.js';
+import { getSeasonNameKey, getTempNameKey, getWeatherNameKey } from '../systems/seasons.js';
 
 export function TopBar({
     state,
@@ -24,6 +26,13 @@ export function TopBar({
         : null;
     const accelActive = isAcceleratedActive(state);
 
+    const tier = !isPrehistoric ? computeSettlementTier(state) : null;
+    const calendar = state.city?.calendar || {};
+    const popRes = !isPrehistoric ? state.resource?.[state.race.species] : null;
+    const popAmt = Math.floor(popRes?.amount ?? 0);
+    const popMax = Math.floor(popRes?.max ?? 0);
+    const morale = Math.round(state.city?.morale?.current ?? 100);
+
     return (
         <header class="bg-[#282828] border-b border-[#3c3836] px-3 py-2 sticky top-0 z-30 shadow-md">
             <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2">
@@ -44,17 +53,40 @@ export function TopBar({
                             <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#3c3836] text-[#8ec07c] border border-[#504945]">
                                 {stageLabel}
                             </span>
+                            {tier && (
+                                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#3c3836] text-[#83a598] border border-[#504945]">
+                                    {loc(tier.nameKey, null, lang)}
+                                </span>
+                            )}
                             <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#3c3836] text-[#fabd2f] border border-[#504945]">
                                 {speciesLabel}{genusLabel ? ` · ${genusLabel}` : ''}
                             </span>
                         </div>
-                        <div class="flex items-center gap-2.5 text-[11px] text-[#a89984] mt-0.5 font-mono-num">
-                            <span>{loc('ui_day_counter', [state.stats.days], lang)}</span>
-                            <span class="text-[#504945]">·</span>
-                            <span>{loc('biome_grassland_name', null, lang)}</span>
-                            <span class="text-[#504945]">·</span>
-                            <span>{loc('universe_standard', null, lang)}</span>
-                        </div>
+                        {isPrehistoric ? (
+                            <div class="flex items-center gap-2.5 text-[11px] text-[#a89984] mt-0.5 font-mono-num">
+                                <span>{loc('ui_day_counter', [state.stats.days], lang)}</span>
+                                <span class="text-[#504945]">·</span>
+                                <span>{loc('biome_grassland_name', null, lang)}</span>
+                                <span class="text-[#504945]">·</span>
+                                <span>{loc('universe_standard', null, lang)}</span>
+                            </div>
+                        ) : (
+                            <div class="flex flex-wrap items-center gap-2 text-[11px] text-[#a89984] mt-0.5 font-mono-num">
+                                <span>{loc('ui_year_day', [calendar.year ?? 0, calendar.day ?? state.stats?.days ?? 0], lang)}</span>
+                                <span class="text-[#504945]">·</span>
+                                <span>{loc(getSeasonNameKey(calendar.season ?? 0), null, lang)}</span>
+                                <span class="text-[#504945]">·</span>
+                                <span>
+                                    {loc(getWeatherNameKey(calendar), null, lang)} ({loc(getTempNameKey(calendar), null, lang)})
+                                </span>
+                                <span class="text-[#504945]">·</span>
+                                <span class="text-[#fbf1c7]">{loc('ui_pop_label', [popAmt, popMax], lang)}</span>
+                                <span class="text-[#504945]">·</span>
+                                <span class={morale >= 100 ? 'text-[#b8bb26]' : 'text-[#fe8019]'}>
+                                    {loc('ui_morale_label', [morale], lang)}
+                                </span>
+                            </div>
+                        )}
                     </div>
                 </div>
 

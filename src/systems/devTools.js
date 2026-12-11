@@ -1,11 +1,16 @@
 // Pure Dev Mode helpers for rapid QA / production review.
 // Never imported by canonical production formulas; always maintains canonical state invariants.
 import { GENUS_DEF } from '../data/species.js';
+import { CRAFTED_RESOURCES, RAW_RESOURCES } from '../data/resources.js';
+import { initPlanetaryState } from '../core/state.js';
 import {
     detectPrehistoricUnlocks,
     executePrehistoricAction,
     recalculatePrehistoricCaps,
 } from './prehistoric.js';
+import { jobScale, recalculatePlanetaryCapsAndMorale } from './planetaryEconomy.js';
+import { hasTrait, isResourceActiveForSpecies } from './traits.js';
+import { triggerPlanetaryEventById } from './events.js';
 
 function ensureCellularStructs(state, minCounts = {}) {
     state.evolution.dna = 1;
@@ -23,13 +28,33 @@ function ensureCellularStructs(state, minCounts = {}) {
 }
 
 export function devFillResources(state) {
-    if (state.race.species !== 'protoplasm') return false;
-    state.evolution.dna = 1;
-    state.resource.DNA.display = true;
-    recalculatePrehistoricCaps(state);
-    state.resource.RNA.amount = state.resource.RNA.max;
-    state.resource.DNA.amount = state.resource.DNA.max;
-    detectPrehistoricUnlocks(state);
+    if (state.race.species === 'protoplasm') {
+        state.evolution.dna = 1;
+        state.resource.DNA.display = true;
+        recalculatePrehistoricCaps(state);
+        state.resource.RNA.amount = state.resource.RNA.max;
+        state.resource.DNA.amount = state.resource.DNA.max;
+        detectPrehistoricUnlocks(state);
+        return true;
+    }
+
+    recalculatePlanetaryCapsAndMorale(state);
+    for (const def of RAW_RESOURCES) {
+        const res = state.resource?.[def.id];
+        if (!res) continue;
+        if (def.id === 'Knowledge' || def.id === 'Money') {
+            res.display = true;
+        }
+        if (res.display && res.max > 0) {
+            res.amount = res.max;
+        }
+    }
+    for (const def of CRAFTED_RESOURCES) {
+        const res = state.resource?.[def.id];
+        if (res?.display) {
+            res.amount = (res.amount || 0) + 25;
+        }
+    }
     return true;
 }
 
@@ -103,4 +128,104 @@ export function devTriggerSentienceNow(state, genusId = 'humanoid', rng = Math.r
     if (state.race.species !== 'protoplasm') return { ok: false, reason: 'already_sentient' };
     devJumpToSentienceReady(state, genusId);
     return executePrehistoricAction(state, 'sentience', rng);
+}
+
+export function devAddCitizens(state, count = 5) {
+    const species = state?.race?.species;
+    if (!species || species === 'protoplasm') return false;
+    if (!state.resource?.[species]) {
+        initPlanetaryState(state);
+    }
+
+    const delta = Math.max(1, Math.trunc(count));
+    const currentPop = Math.floor(state.resource[species]?.amount ?? 0);
+    const targetPop = currentPop + delta;
+    const perHouse = jobScale(state, 1) || 1;
+    const neededHouses = Math.ceil(targetPop / perHouse);
+
+    const city = state.city || (state.city = {});
+    city.basic_housing = {
+        ...(city.basic_housing || {}),
+        count: Math.max(city.basic_housing?.count || 0, neededHouses),
+    };
+
+    recalculatePlanetaryCapsAndMorale(state);
+    state.resource[species].amount = Math.min(state.resource[species].max, targetPop);
+
+    const dJob = state.civic?.d_job || 'unemployed';
+    if (state.civic?.[dJob]) {
+        state.civic[dJob].workers = (state.civic[dJob].workers || 0) + delta;
+    }
+    if (dJob === 'unemployed' && state.civic) {
+        state.civic.free = (state.civic.free || 0) + delta;
+    }
+    return true;
+}
+
+export function devUnlockEra(state, era = 'civilized') {
+    const species = state?.race?.species;
+    if (!species || species === 'protoplasm') return false;
+    if (!state.resource?.[species]) {
+        initPlanetaryState(state);
+    }
+
+    state.tech = state.tech || {};
+    const setMinTech = (k, v) => {
+        state.tech[k] = Math.max(state.tech[k] ?? 0, v);
+    };
+
+    // Civilized baseline
+    setMinTech('primitive', 3);
+    setMinTech('housing', 1);
+    setMinTech('agriculture', 1);
+    setMinTech('mining', 1);
+    setMinTech('storage', 1);
+    setMinTech('science', 1);
+    setMinTech('currency', 1);
+    setMinTech('hunting', 1);
+
+    if (state.city?.calendar && !state.city.calendar.day) {
+        state.city.calendar.day = 1;
+    }
+
+    for (const id of ['Food', 'Stone', 'Knowledge', 'Money', 'Furs']) {
+        if (state.resource[id] && isResourceActiveForSpecies(state, id)) {
+            state.resource[id].display = true;
+        }
+    }
+    if (state.civic?.farmer && !hasTrait(state, 'carnivore')) {
+        state.civic.farmer.display = true;
+    }
+    if (state.civic?.quarry_worker && !hasTrait(state, 'sappy')) {
+        state.civic.quarry_worker.display = true;
+    }
+
+    if (era === 'discovery') {
+        setMinTech('mining', 4);
+        setMinTech('cement', 1);
+        setMinTech('foundry', 1);
+        setMinTech('theatre', 1);
+        setMinTech('banking', 1);
+        setMinTech('science', 2);
+        setMinTech('container', 1);
+        setMinTech('high_tech', 1);
+        setMinTech('commerce', 1);
+        setMinTech('housing', 2);
+
+        for (const id of ['Copper', 'Iron', 'Coal', 'Cement', 'Plywood', 'Brick', 'Wrought_Iron']) {
+            if (state.resource[id] && isResourceActiveForSpecies(state, id)) {
+                state.resource[id].display = true;
+            }
+        }
+        if (state.civic?.craftsman) {
+            state.civic.craftsman.display = true;
+        }
+    }
+
+    recalculatePlanetaryCapsAndMorale(state);
+    return true;
+}
+
+export function devTriggerEvent(state, eventId = 'inspiration', rng = Math.random) {
+    return triggerPlanetaryEventById(state, eventId, rng);
 }

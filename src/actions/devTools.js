@@ -1,11 +1,14 @@
 import { appendLog, notifyState, state } from '../core/state.js';
 import {
     devAddAcceleratedDays,
+    devAddCitizens,
     devBoostCellular,
     devFillResources,
     devJumpToGenusFork,
     devJumpToSentienceReady,
+    devTriggerEvent,
     devTriggerSentienceNow,
+    devUnlockEra,
 } from '../systems/devTools.js';
 import { GENUS_DEF, SPECIES_DEF } from '../data/species.js';
 import { loc } from '../i18n/index.js';
@@ -51,6 +54,17 @@ export function createDevActions(clock) {
                 );
                 notifyState();
             }
+            return res;
+        },
+        onDevAddCitizens(count = 5) {
+            if (devAddCitizens(state, count)) notifyState();
+        },
+        onDevUnlockEra(era) {
+            if (devUnlockEra(state, era)) notifyState();
+        },
+        onDevTriggerEvent(eventId) {
+            const res = devTriggerEvent(state, eventId);
+            if (res.ok) notifyState();
             return res;
         },
     };

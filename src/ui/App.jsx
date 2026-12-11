@@ -5,6 +5,9 @@ import { TopBar } from './TopBar.jsx';
 import { ResourceBar } from './ResourceBar.jsx';
 import { DioramaCanvas } from './DioramaCanvas.jsx';
 import { PrehistoricPanel } from './PrehistoricPanel.jsx';
+import { CityPanel } from './CityPanel.jsx';
+import { JobsPanel } from './JobsPanel.jsx';
+import { ResearchPanel } from './ResearchPanel.jsx';
 import { LogPanel } from './LogPanel.jsx';
 import { SaveModal } from './SaveModal.jsx';
 import { DevModePanel } from './DevModePanel.jsx';
@@ -39,10 +42,11 @@ export function App({ initialState = liveState, actions = {}, devMode = false, d
                 return;
             }
             const key = e.key.toLowerCase();
-            if (key === 'r') {
+            const planetary = Boolean(current.race?.species && current.race.species !== 'protoplasm');
+            if (!planetary && key === 'r') {
                 e.preventDefault();
                 actions.onGatherRna?.();
-            } else if (key === 'f') {
+            } else if (!planetary && key === 'f') {
                 e.preventDefault();
                 actions.onFormDna?.();
             } else if (e.code === 'Space') {
@@ -63,6 +67,23 @@ export function App({ initialState = liveState, actions = {}, devMode = false, d
     const current = initialState === liveState ? liveState : initialState;
     const lang = current.settings.lang;
     const mode = current.settings.dioramaMode;
+    const isPlanetary = Boolean(current.race?.species && current.race.species !== 'protoplasm');
+
+    useEffect(() => {
+        if (isPlanetary && activeTab === 'evolution') {
+            setActiveTab('city');
+        } else if (!isPlanetary && (activeTab === 'city' || activeTab === 'jobs' || activeTab === 'research')) {
+            setActiveTab('evolution');
+        }
+    }, [isPlanetary, activeTab]);
+
+    const effectiveTab = isPlanetary
+        ? activeTab === 'evolution'
+            ? 'city'
+            : activeTab
+        : activeTab === 'city' || activeTab === 'jobs' || activeTab === 'research'
+            ? 'evolution'
+            : activeTab;
 
     const gridLayout =
         mode === 'split'
@@ -84,7 +105,10 @@ export function App({ initialState = liveState, actions = {}, devMode = false, d
                 onOpenSaveModal={() => setSaveOpen(true)}
             />
 
-            <ResourceBar state={current} />
+            <ResourceBar
+                state={current}
+                onCraftResource={(id, count = 1) => actions.onCraftResource?.(id, count) || 0}
+            />
 
             <main class={`flex-1 max-w-[1600px] w-full mx-auto p-2.5 sm:p-3 ${gridLayout}`}>
                 <div class={mode === 'split' ? 'lg:col-span-7 xl:col-span-8 flex flex-col gap-2' : 'w-full'}>
@@ -95,6 +119,8 @@ export function App({ initialState = liveState, actions = {}, devMode = false, d
                         lang={lang}
                         onGatherRna={(count = 1) => actions.onGatherRna?.(count) || 0}
                         onFormDna={(count = 1) => actions.onFormDna?.(count) || 0}
+                        onGatherResource={(resId, count = 1) => actions.onGatherResource?.(resId, count) || 0}
+                        onInspectEvent={(msg) => showToast(msg)}
                     />
                 </div>
 
@@ -104,20 +130,52 @@ export function App({ initialState = liveState, actions = {}, devMode = false, d
                     } bg-[#282828] border border-[#3c3836] rounded-2xl flex flex-col overflow-hidden shadow-xl min-h-[340px]`}
                 >
                     <nav class="flex border-b border-[#3c3836] bg-[#1d2021] text-xs font-bold">
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('evolution')}
-                            class={`tab-btn flex-1 py-3 px-2 text-center ${
-                                activeTab === 'evolution' ? 'active' : ''
-                            }`}
-                        >
-                            🧬 {loc('ui_evolution_tab', null, lang)}
-                        </button>
+                        {isPlanetary ? (
+                            <>
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveTab('city')}
+                                    class={`tab-btn flex-1 py-3 px-2 text-center ${
+                                        effectiveTab === 'city' ? 'active' : ''
+                                    }`}
+                                >
+                                    🏘 {loc('ui_city_tab', null, lang)}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveTab('jobs')}
+                                    class={`tab-btn flex-1 py-3 px-2 text-center ${
+                                        effectiveTab === 'jobs' ? 'active' : ''
+                                    }`}
+                                >
+                                    ⚒ {loc('ui_jobs_tab', null, lang)}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveTab('research')}
+                                    class={`tab-btn flex-1 py-3 px-2 text-center ${
+                                        effectiveTab === 'research' ? 'active' : ''
+                                    }`}
+                                >
+                                    🔬 {loc('ui_research_tab', null, lang)}
+                                </button>
+                            </>
+                        ) : (
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('evolution')}
+                                class={`tab-btn flex-1 py-3 px-2 text-center ${
+                                    effectiveTab === 'evolution' ? 'active' : ''
+                                }`}
+                            >
+                                🧬 {loc('ui_evolution_tab', null, lang)}
+                            </button>
+                        )}
                         <button
                             type="button"
                             onClick={() => setActiveTab('log')}
                             class={`tab-btn flex-1 py-3 px-2 text-center ${
-                                activeTab === 'log' ? 'active' : ''
+                                effectiveTab === 'log' ? 'active' : ''
                             }`}
                         >
                             📜 {loc('ui_log_tab', null, lang)}
@@ -130,7 +188,7 @@ export function App({ initialState = liveState, actions = {}, devMode = false, d
                     </nav>
 
                     <div class="flex-1 overflow-y-auto p-3">
-                        {activeTab === 'evolution' ? (
+                        {effectiveTab === 'evolution' && (
                             <PrehistoricPanel
                                 state={current}
                                 onGatherRna={() => actions.onGatherRna?.()}
@@ -138,9 +196,31 @@ export function App({ initialState = liveState, actions = {}, devMode = false, d
                                 onBuyEvolution={(id) => actions.onBuyEvolution?.(id)}
                                 onNewRun={() => actions.onHardReset?.()}
                             />
-                        ) : (
-                            <LogPanel state={current} />
                         )}
+                        {effectiveTab === 'city' && (
+                            <CityPanel
+                                state={current}
+                                onGatherResource={(resId, count = 1) => actions.onGatherResource?.(resId, count)}
+                                onBuyBuilding={(id) => actions.onBuyBuilding?.(id)}
+                                onToggleBuilding={(id, delta) => actions.onToggleBuilding?.(id, delta)}
+                            />
+                        )}
+                        {effectiveTab === 'jobs' && (
+                            <JobsPanel
+                                state={current}
+                                onAssignJob={(jobId, delta) => actions.onAssignJob?.(jobId, delta)}
+                                onAssignCraftsman={(recipeId, delta) => actions.onAssignCraftsman?.(recipeId, delta)}
+                                onSetDefaultJob={(jobId) => actions.onSetDefaultJob?.(jobId)}
+                                onCraftResource={(id, count = 1) => actions.onCraftResource?.(id, count)}
+                            />
+                        )}
+                        {effectiveTab === 'research' && (
+                            <ResearchPanel
+                                state={current}
+                                onResearchTech={(id) => actions.onResearchTech?.(id)}
+                            />
+                        )}
+                        {effectiveTab === 'log' && <LogPanel state={current} />}
                     </div>
                 </aside>
             </main>

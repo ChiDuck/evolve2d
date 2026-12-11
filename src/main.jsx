@@ -14,6 +14,11 @@ import {
     tickPrehistoricMid,
 } from './systems/prehistoric.js';
 import {
+    tickPlanetaryFast,
+    tickPlanetaryLong,
+    tickPlanetaryMid,
+} from './systems/planetary.js';
+import {
     cmdBuyEvolution,
     cmdFormDna,
     cmdGatherRna,
@@ -22,6 +27,16 @@ import {
     cmdSetLang,
     cmdToggleSound,
 } from './actions/prehistoric.js';
+import {
+    cmdAssignCraftsman,
+    cmdAssignJob,
+    cmdBuyBuilding,
+    cmdCraftResource,
+    cmdGatherResource,
+    cmdResearchTech,
+    cmdSetDefaultJob,
+    cmdToggleBuilding,
+} from './actions/planetary.js';
 import { AudioFX } from './audio/audioFx.js';
 import { isDevModeEnabled } from './core/env.js';
 import { createDevActions } from './actions/devTools.js';
@@ -38,10 +53,17 @@ AudioFX.enabled = state.settings.sound;
 
 const clock = createClockEngine({
     getState: () => state,
-    onFastLoop: (s, dtSec) => tickPrehistoricFast(s, dtSec),
-    onMidLoop: (s) => tickPrehistoricMid(s),
+    onFastLoop: (s, dtSec) => {
+        if (s.race.species === 'protoplasm') tickPrehistoricFast(s, dtSec);
+        else tickPlanetaryFast(s, dtSec);
+    },
+    onMidLoop: (s) => {
+        if (s.race.species === 'protoplasm') tickPrehistoricMid(s);
+        else tickPlanetaryMid(s);
+    },
     onLongLoop: (s) => {
-        tickPrehistoricLong(s);
+        if (s.race.species === 'protoplasm') tickPrehistoricLong(s);
+        else tickPlanetaryLong(s);
         saveToStorage(s);
     },
     onAfterPeriods: () => notifyState(),
@@ -55,6 +77,14 @@ const actions = {
     onGatherRna: (count = 1) => cmdGatherRna(count),
     onFormDna: (count = 1) => cmdFormDna(count),
     onBuyEvolution: (id) => cmdBuyEvolution(id),
+    onGatherResource: (resId, count = 1) => cmdGatherResource(resId, count),
+    onCraftResource: (recipeId, count = 1) => cmdCraftResource(recipeId, count),
+    onBuyBuilding: (buildingId) => cmdBuyBuilding(buildingId),
+    onToggleBuilding: (buildingId, delta = 1) => cmdToggleBuilding(buildingId, delta),
+    onAssignJob: (jobId, delta) => cmdAssignJob(jobId, delta),
+    onAssignCraftsman: (recipeId, delta) => cmdAssignCraftsman(recipeId, delta),
+    onSetDefaultJob: (jobId) => cmdSetDefaultJob(jobId),
+    onResearchTech: (techId) => cmdResearchTech(techId),
     onSetLang: (lang) => {
         cmdSetLang(lang);
         saveToStorage(state);
