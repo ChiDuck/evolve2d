@@ -7,6 +7,8 @@ import {
     gatherResourceCanonical,
     setDefaultJob,
 } from '../systems/planetaryEconomy.js';
+import { buyBuilding, toggleBuilding } from '../systems/planetaryBuildings.js';
+import { researchTech } from '../systems/research.js';
 
 export function cmdGatherResource(resId, count = 1) {
     const gained = gatherResourceCanonical(state, resId, count);
@@ -48,6 +50,33 @@ export function cmdSetDefaultJob(jobId) {
     const ok = setDefaultJob(state, jobId);
     if (ok) {
         if (state.settings.sound) AudioFX.playPickup('A5');
+        notifyState();
+    }
+    return ok;
+}
+
+export function cmdBuyBuilding(buildingId) {
+    const ok = buyBuilding(state, buildingId);
+    if (ok) {
+        if (state.settings.sound) AudioFX.playBuild();
+        notifyState();
+    }
+    return ok;
+}
+
+export function cmdToggleBuilding(buildingId, delta = 1) {
+    const ok = toggleBuilding(state, buildingId, delta);
+    if (ok) {
+        if (state.settings.sound) AudioFX.playPickup('E5');
+        notifyState();
+    }
+    return ok;
+}
+
+export function cmdResearchTech(techId) {
+    const ok = researchTech(state, techId);
+    if (ok) {
+        if (state.settings.sound) AudioFX.playEvolve();
         notifyState();
     }
     return ok;
