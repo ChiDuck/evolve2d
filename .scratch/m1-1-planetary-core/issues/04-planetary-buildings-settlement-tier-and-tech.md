@@ -1,6 +1,6 @@
 # 04 — Planetary Buildings, Settlement Tier, and 3-Era Tech Tree
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01, 02, 03
 
 ## Goal
@@ -17,3 +17,8 @@ Port canonical `primitive` → `civilized` → `discovery` buildings (`city`) wi
 ## Acceptance Criteria
 
 - A headless simulated run can progress from **Sentience** (`Camp`) through `primitive`, `civilized`, and `discovery` eras to `City` with all parity tests passing.
+
+## Comments
+
+- Merged `m1-1/issue-04` into `feat/m1-1-planetary-core` cleanly (`--no-ff`, no conflicts).
+- Verified `npm run lint` (0 errors), `npm test` (11 test files, 64 tests passed), and `npm run build` (33 modules transformed, production bundle built).
