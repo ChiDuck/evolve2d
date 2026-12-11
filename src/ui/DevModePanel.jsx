@@ -1,9 +1,11 @@
 import { useState } from 'preact/hooks';
 import { GENUS_DEF } from '../data/species.js';
+import { PLANETARY_EVENTS } from '../data/events.js';
 import { loc } from '../i18n/index.js';
 
 export function DevModePanel({ state, devActions, onHardReset, onClose }) {
     const [selectedGenus, setSelectedGenus] = useState('humanoid');
+    const [selectedEvent, setSelectedEvent] = useState(PLANETARY_EVENTS[0]?.id || 'inspiration');
     const lang = state.settings.lang;
     const isPrehistoric = state.race.species === 'protoplasm';
 
@@ -33,11 +35,10 @@ export function DevModePanel({ state, devActions, onHardReset, onClose }) {
                 <div class="grid grid-cols-2 gap-1.5">
                     <button
                         type="button"
-                        disabled={!isPrehistoric}
                         onClick={() => devActions.onDevFillResources?.()}
                         class="game-btn px-2 py-1.5 rounded-lg text-[11px] font-bold text-[#8ec07c]"
                     >
-                        Fill RNA/DNA
+                        {isPrehistoric ? 'Fill RNA/DNA' : 'Fill Resources'}
                     </button>
                     <button
                         type="button"
@@ -111,6 +112,59 @@ export function DevModePanel({ state, devActions, onHardReset, onClose }) {
                         </button>
                     </div>
                 </div>
+
+                {!isPrehistoric && (
+                    <div class="pt-2 border-t border-[#3c3836] space-y-2">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-[#a89984]">
+                            Planetary QA Presets
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button
+                                type="button"
+                                onClick={() => devActions.onDevAddCitizens?.(5)}
+                                class="game-btn px-2 py-1.5 rounded-lg text-[11px] font-bold text-[#8ec07c]"
+                            >
+                                +5 Citizens
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => devActions.onDevUnlockEra?.('civilized')}
+                                class="game-btn px-2 py-1.5 rounded-lg text-[11px] font-bold text-[#83a598]"
+                            >
+                                Unlock Civilized
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => devActions.onDevUnlockEra?.('discovery')}
+                                class="game-btn px-2 py-1.5 rounded-lg text-[11px] font-bold text-[#d3869b]"
+                            >
+                                Unlock Discovery
+                            </button>
+                        </div>
+
+                        <div class="flex items-center gap-1.5">
+                            <select
+                                value={selectedEvent}
+                                onChange={(e) => setSelectedEvent(e.currentTarget.value)}
+                                class="flex-1 rounded-lg bg-[#282828] border border-[#504945] px-2 py-1.5 text-[11px] text-[#ebdbb2] focus:outline-none focus:border-[#fe8019]"
+                            >
+                                {PLANETARY_EVENTS.map((ev) => (
+                                    <option key={ev.id} value={ev.id}>
+                                        {ev.id}
+                                    </option>
+                                ))}
+                            </select>
+                            <button
+                                type="button"
+                                onClick={() => devActions.onDevTriggerEvent?.(selectedEvent)}
+                                class="game-btn-primary px-2.5 py-1.5 rounded-lg text-[11px]"
+                            >
+                                Trigger Event
+                            </button>
+                        </div>
+                    </div>
+                )}
 
                 <div class="pt-2 border-t border-[#3c3836] flex items-center justify-between">
                     <span class="text-[10px] font-mono-num text-[#a89984]">VITE_DEV_MODE=true</span>
