@@ -1,6 +1,6 @@
 # 01 — Schema v2 Migration and Planetary State Foundation
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: none
 
 ## Goal
@@ -17,3 +17,9 @@ Upgrade save schema to `SCHEMA_VERSION = 2` with seamless `v1 → v2` migration,
 
 - `tests/save.test.js` verifies `v1` pre-sentience and post-sentience saves migrate cleanly to `v2`.
 - `tests/i18n.test.js` passes with 100% `VI` coverage and placeholder parity.
+
+
+## Comments
+
+- Merged `m1-1/issue-01` into `feat/m1-1-planetary-core` (`git merge --no-ff`).
+- Verified: `npm run lint` passed, `npm test` passed (7 test files, 26 tests), and `npm run build` passed.
