@@ -1,6 +1,6 @@
 # 06 — Planetary Preact UI and Dev Mode Extensions
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01, 02, 03, 04, 05
 
 ## Goal
@@ -18,3 +18,9 @@ Build the **Planetary** Preact UI (grouped `ResourceBar` with inline quick-craft
 
 - Switching `VI` ↔ `EN` updates all **Planetary** tabs immediately; SSR smoke tests cover both `Prehistoric` and `Planetary` views.
 - Dev Mode controls remain completely hidden when `VITE_DEV_MODE` is not `true`/`1`.
+
+## Comments
+
+- Merged `m1-1/issue-06` into `feat/m1-1-planetary-core` cleanly without conflicts.
+- Verified `App.jsx` passes `onGatherResource` and `onInspectEvent` cleanly to `DioramaCanvas.jsx`.
+- Verified `npm run lint`, `npm test` (13 test files, 73 tests passed), and `npm run build` all pass.
