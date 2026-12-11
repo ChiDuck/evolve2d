@@ -238,6 +238,7 @@ export const EN_STRINGS = {
     "ui_gather_rna": "Gather RNA",
     "ui_form_dna": "Form DNA",
     "ui_diorama_hint": "Move pointer or press WASD/Arrows to swim and eat RNA/DNA bubbles (+3–7 each).",
+    "ui_planetary_diorama_hint": "Click/tap or use WASD/Arrows to steer Pioneer onto seasonal clusters (+3–7 each).",
     "ui_sentience_banner_title": "Sentience Awakened!",
     "ui_sentience_banner_desc": "Your organism evolved into %0 (%1) and is ready to enter the Planetary stage in Milestone M1.1.",
     "ui_traits_label": "Innate Traits",
@@ -263,6 +264,7 @@ export const EN_STRINGS = {
     "ui_cap_max": "MAX",
     "ui_cap_required": "Raise Cap",
     "ui_shortcuts_hint": "WASD/Arrows (Swim) · R (RNA) · F (DNA) · Space (Pause) · 1-3 (View)",
+    "ui_planetary_shortcuts_hint": "WASD/Arrows or Click (Steer Pioneer) · Space (Pause) · 1-3 (View)",
 
     // M1.1 Planetary Resources
     "resource_Money_name": "Money",

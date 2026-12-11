@@ -247,6 +247,7 @@ export const VI_STRINGS = {
     ui_gather_rna: 'Thu thập RNA',
     ui_form_dna: 'Tổng hợp DNA',
     ui_diorama_hint: 'Di chuột / chạm hoặc dùng WASD / mũi tên để bơi ăn bong bóng RNA/DNA (+3–7 điểm mỗi bóng).',
+    ui_planetary_diorama_hint: 'Chạm/nhấn hoặc dùng WASD/Mũi tên để điều hướng Pioneer tới cụm tài nguyên (+3–7 mỗi cụm).',
     ui_sentience_banner_title: 'Đã thức tỉnh Sentience!',
     ui_sentience_banner_desc: 'Sinh vật của bạn đã tiến hóa thành %0 (%1) và sẵn sàng bước vào giai đoạn Planetary ở Milestone M1.1.',
     ui_traits_label: 'Traits bẩm sinh',
@@ -272,6 +273,7 @@ export const VI_STRINGS = {
     ui_cap_max: 'ĐẦY',
     ui_cap_required: 'Cần tăng trần',
     ui_shortcuts_hint: 'WASD/Mũi tên (Bơi) · R (RNA) · F (DNA) · Space (Tạm dừng) · 1-3 (Bố cục)',
+    ui_planetary_shortcuts_hint: 'WASD/Mũi tên hoặc Nhấn (Điều hướng Pioneer) · Space (Tạm dừng) · 1-3 (Bố cục)',
 
     // M1.1 Planetary Resources
     resource_Money_name: 'Tiền',
