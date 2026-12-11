@@ -531,6 +531,5 @@ export const EN_STRINGS = {
     "ui_available_techs": "Available Research",
     "ui_completed_techs": "Completed (%0)",
     "ui_research_btn": "Research",
-    "ui_no_techs_available": "No new technologies available right now.",
-    "ui_planetary_shortcuts_hint": "WASD/Arrows (Move) · Space (Pause) · 1-3 (View)"
+    "ui_no_techs_available": "No new technologies available right now."
 };

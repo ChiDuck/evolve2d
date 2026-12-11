@@ -541,5 +541,4 @@ export const VI_STRINGS = {
     ui_completed_techs: 'Đã nghiên cứu (%0)',
     ui_research_btn: 'Nghiên cứu',
     ui_no_techs_available: 'Hiện chưa có công nghệ mới khả dụng.',
-    ui_planetary_shortcuts_hint: 'WASD/Mũi tên (Di chuyển) · Space (Tạm dừng) · 1-3 (Góc nhìn)',
 };
