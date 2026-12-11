@@ -1,6 +1,6 @@
 # 07 — Interactive 2D Planetary Diorama and Architecture Docs
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01, 02, 03, 04, 05
 
 ## Goal
@@ -21,3 +21,7 @@ Build the signature **2D Planetary Diorama** (`src/world/planetary/diorama.js`) 
 
 - `npm run lint`, `npm test`, and `npm run build` all pass cleanly.
 - `tests/planetary-diorama.test.js` verifies species-adapted cluster spawning (`Ent` gets zero `Lumber`, `Plant` gets zero `Food`) and ecology scaling.
+
+## Comments
+
+- Merged `m1-1/issue-07` into `feat/m1-1-planetary-core` cleanly (`--no-ff`). Verified `npm run lint`, `npm test` (12 files, 69 tests passed), and `npm run build` all pass.
