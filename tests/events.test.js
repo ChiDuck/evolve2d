@@ -1,7 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { createFreshState, initPlanetaryState } from '../src/core/state.js';
 import { PLANETARY_EVENTS, PLANETARY_EVENT_MAP } from '../src/data/events.js';
-import { tickPlanetaryEvents, triggerPlanetaryEventById } from '../src/systems/events.js';
+import {
+    canTriggerPlanetaryEvent,
+    tickPlanetaryEvents,
+    triggerPlanetaryEventById,
+} from '../src/systems/events.js';
 
 function makePlanetaryState(species = 'human', overrides = {}) {
     const state = createFreshState(1_700_000_000_000);
@@ -83,18 +87,18 @@ describe('Planetary Random Events (Issue 05)', () => {
 
     it('gates fire for kindling_kindred/evil/aquatic and deducts canonical lumber', () => {
         const entish = makePlanetaryState('entish', { genus: 'plant' });
-        expect(PLANETARY_EVENT_MAP.fire.condition(entish)).toBe(false);
+        expect(canTriggerPlanetaryEvent(entish, 'fire')).toBe(false);
 
         const aquatic = makePlanetaryState('sharkin', { genus: 'aquatic' });
-        expect(PLANETARY_EVENT_MAP.fire.condition(aquatic)).toBe(false);
+        expect(canTriggerPlanetaryEvent(aquatic, 'fire')).toBe(false);
 
         const evil = makePlanetaryState('human', { race: { evil: true } });
-        expect(PLANETARY_EVENT_MAP.fire.condition(evil)).toBe(false);
+        expect(canTriggerPlanetaryEvent(evil, 'fire')).toBe(false);
 
         const human = makePlanetaryState('human');
         human.resource.Lumber.display = true;
         human.resource.Lumber.amount = 100;
-        expect(PLANETARY_EVENT_MAP.fire.condition(human)).toBe(true);
+        expect(canTriggerPlanetaryEvent(human, 'fire')).toBe(true);
 
         // max loss = round(100 / 4) = 25; rng=0.999 -> loss=25
         const res = triggerPlanetaryEventById(human, 'fire', makeSeqRng([0.999]));
@@ -109,7 +113,7 @@ describe('Planetary Random Events (Issue 05)', () => {
     it('gates ruins by ancient_ruins + Knowledge and rewards displayed metals/cement', () => {
         const plain = makePlanetaryState('human');
         plain.resource.Knowledge.display = true;
-        expect(PLANETARY_EVENT_MAP.ruins.condition(plain)).toBe(false);
+        expect(canTriggerPlanetaryEvent(plain, 'ruins')).toBe(false);
 
         const ancient = makePlanetaryState('human', { race: { ancient_ruins: true } });
         ancient.resource.Knowledge.display = true;
@@ -118,7 +122,7 @@ describe('Planetary Random Events (Issue 05)', () => {
         ancient.resource.Copper.max = 100;
         ancient.resource.Iron.display = false;
         ancient.resource.Iron.amount = 0;
-        expect(PLANETARY_EVENT_MAP.ruins.condition(ancient)).toBe(true);
+        expect(canTriggerPlanetaryEvent(ancient, 'ruins')).toBe(true);
 
         // rng=0 -> gain = 1
         const res = triggerPlanetaryEventById(ancient, 'ruins', makeSeqRng([0]));
@@ -133,13 +137,13 @@ describe('Planetary Random Events (Issue 05)', () => {
         const state = makePlanetaryState('human', { tech: { mining: 2 }, citizens: 5 });
         state.civic.unemployed.workers = 5;
         state.city.mine = { count: 0 };
-        expect(PLANETARY_EVENT_MAP.mine_collapse.condition(state)).toBe(false);
+        expect(canTriggerPlanetaryEvent(state, 'mine_collapse')).toBe(false);
 
         state.city.mine = { count: 1 };
         state.civic.miner.max = 2;
         state.civic.miner.workers = 2;
         state.civic.unemployed.workers = 3;
-        expect(PLANETARY_EVENT_MAP.mine_collapse.condition(state)).toBe(true);
+        expect(canTriggerPlanetaryEvent(state, 'mine_collapse')).toBe(true);
 
         const res = triggerPlanetaryEventById(state, 'mine_collapse');
         expect(res.ok).toBe(true);
@@ -155,8 +159,8 @@ describe('Planetary Random Events (Issue 05)', () => {
             race: { aggressive: true, chicken: true },
         });
         state.civic.unemployed.workers = 6;
-        expect(PLANETARY_EVENT_MAP.brawl.condition(state)).toBe(true);
-        expect(PLANETARY_EVENT_MAP.chicken_feast.condition(state)).toBe(true);
+        expect(canTriggerPlanetaryEvent(state, 'brawl')).toBe(true);
+        expect(canTriggerPlanetaryEvent(state, 'chicken_feast')).toBe(true);
 
         const brawlRes = triggerPlanetaryEventById(state, 'brawl', makeSeqRng([0]));
         expect(brawlRes.ok).toBe(true);
@@ -210,5 +214,19 @@ describe('Planetary Random Events (Issue 05)', () => {
         // Day 8: ttlDays 1 -> 0, activeCue expires to null
         tickPlanetaryEvents(state, makeSeqRng([0]));
         expect(state.events.activeCue).toBeNull();
+    });
+
+    it('decays inspired and motivated counters by 1 per longLoop day until deleted', () => {
+        const state = makePlanetaryState('human', { days: 10 });
+        state.events.timer = 50;
+        state.race.inspired = 2;
+        state.race.motivated = 1;
+
+        tickPlanetaryEvents(state, makeSeqRng([0]));
+        expect(state.race.inspired).toBe(1);
+        expect(state.race.motivated).toBeUndefined();
+
+        tickPlanetaryEvents(state, makeSeqRng([0]));
+        expect(state.race.inspired).toBeUndefined();
     });
 });

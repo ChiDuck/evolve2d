@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'preact/hooks';
+import { isPlanetary as isPlanetaryState } from '../core/state.js';
 import { createPrehistoricDiorama } from '../world/prehistoric/diorama.js';
 import { createPlanetaryDiorama } from '../world/planetary/diorama.js';
 import { computeSettlementTier } from '../systems/planetaryBuildings.js';
@@ -17,7 +18,7 @@ export function DioramaCanvas({
 }) {
     const canvasRef = useRef(null);
     const dioramaRef = useRef(null);
-    const isPlanetary = Boolean(state?.race?.species && state.race.species !== 'protoplasm');
+    const isPlanetary = isPlanetaryState(state);
 
     useEffect(() => {
         const canvas = canvasRef.current;

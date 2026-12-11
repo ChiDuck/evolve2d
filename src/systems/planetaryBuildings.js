@@ -1,7 +1,11 @@
 // Pure JS Planetary Buildings, Cost Creep & Settlement Tier System.
 // Zero DOM/canvas/Preact imports.
 import { BUILDING_MAP, M11_BUILDINGS } from '../data/buildings.js';
-import { modPlanetaryRes, recalculatePlanetaryCapsAndMorale } from './planetaryEconomy.js';
+import {
+    canAffordPlanetaryCost,
+    payPlanetaryCost,
+    recalculatePlanetaryCapsAndMorale,
+} from './planetaryEconomy.js';
 import { getCostCreepAdjustment, hasTrait } from './traits.js';
 
 const MIN_CREEP_MULTIPLIER = 1.005;
@@ -162,12 +166,7 @@ export function getVisibleBuildings(state) {
 export function canAffordBuilding(state, buildingId) {
     const def = BUILDING_MAP[buildingId];
     if (!def || !isBuildingVisible(state, def)) return false;
-    const costs = getBuildingCost(state, buildingId);
-    for (const [resId, amount] of Object.entries(costs)) {
-        if (amount <= 0) continue;
-        if ((state.resource?.[resId]?.amount ?? 0) < amount) return false;
-    }
-    return true;
+    return canAffordPlanetaryCost(state, getBuildingCost(state, buildingId));
 }
 
 function applyBuildingPurchaseEffects(state, buildingId) {
@@ -193,12 +192,7 @@ function applyBuildingPurchaseEffects(state, buildingId) {
  */
 export function buyBuilding(state, buildingId) {
     if (!canAffordBuilding(state, buildingId)) return false;
-    const costs = getBuildingCost(state, buildingId);
-    for (const [resId, amount] of Object.entries(costs)) {
-        if (amount > 0) {
-            modPlanetaryRes(state, resId, -amount);
-        }
-    }
+    payPlanetaryCost(state, getBuildingCost(state, buildingId));
 
     const city = state.city || (state.city = {});
     const entry = city[buildingId] || (city[buildingId] = { count: 0 });

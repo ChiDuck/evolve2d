@@ -2,7 +2,11 @@
 // Zero DOM/canvas/Preact imports.
 import { M11_TECHS, TECH_MAP } from '../data/tech.js';
 import { applyAdjustCosts } from './planetaryBuildings.js';
-import { modPlanetaryRes, recalculatePlanetaryCapsAndMorale } from './planetaryEconomy.js';
+import {
+    canAffordPlanetaryCost,
+    payPlanetaryCost,
+    recalculatePlanetaryCapsAndMorale,
+} from './planetaryEconomy.js';
 import { hasTrait } from './traits.js';
 
 function isTechEligible(state, def) {
@@ -67,12 +71,7 @@ export function getTechCost(state, techId) {
 export function canAffordTech(state, techId) {
     const def = TECH_MAP[techId];
     if (!def || !isTechEligible(state, def)) return false;
-    const costs = getTechCost(state, techId);
-    for (const [resId, amount] of Object.entries(costs)) {
-        if (amount <= 0) continue;
-        if ((state.resource?.[resId]?.amount ?? 0) < amount) return false;
-    }
-    return true;
+    return canAffordPlanetaryCost(state, getTechCost(state, techId));
 }
 
 function applyTechUnlockSideEffects(state, def) {
@@ -121,12 +120,7 @@ function applyTechUnlockSideEffects(state, def) {
 export function researchTech(state, techId) {
     if (!canAffordTech(state, techId)) return false;
     const def = TECH_MAP[techId];
-    const costs = getTechCost(state, techId);
-    for (const [resId, amount] of Object.entries(costs)) {
-        if (amount > 0) {
-            modPlanetaryRes(state, resId, -amount);
-        }
-    }
+    payPlanetaryCost(state, getTechCost(state, techId));
 
     state.tech = state.tech || {};
     const [grantKey, grantLevel] = def.grant;

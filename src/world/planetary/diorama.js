@@ -6,6 +6,7 @@
 
 import { SPECIES_DEF } from '../../data/species.js';
 import { computeSettlementTier } from '../../systems/planetaryBuildings.js';
+import { isManualGatherAllowed } from '../../systems/planetaryEconomy.js';
 import { getWeatherNameKey } from '../../systems/seasons.js';
 import { getResourceDisplayNameKey, hasTrait } from '../../systems/traits.js';
 
@@ -91,16 +92,9 @@ export function rollClusterReward(rng = Math.random) {
  * `Plant` / `Food.display === false` / `fasting` -> zero `Food`, and never `Furs`/`Copper`/`Iron`).
  */
 export function getSpeciesHarvestTypes(state) {
-    const species = state?.race?.species;
-    if (!species || species === 'protoplasm') return [];
-
     const types = [];
     for (const resId of MANUAL_CLUSTER_IDS) {
-        const resState = state?.resource?.[resId];
-        if (!resState || !resState.display) continue;
-
-        if (resId === 'Food' && hasTrait(state, 'fasting')) continue;
-        if (resId === 'Lumber' && hasTrait(state, 'kindling_kindred')) continue;
+        if (!isManualGatherAllowed(state, resId)) continue;
 
         if (resId === 'Food') {
             types.push({

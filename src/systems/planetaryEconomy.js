@@ -1,4 +1,5 @@
 // Pure headless Planetary Economy simulation engine — zero DOM/canvas/Preact imports.
+import { isPlanetary } from '../core/state.js';
 import { JOB_DEFS, JOB_MAP } from '../data/jobs.js';
 import { CRAFT_RECIPES, CRAFT_RECIPE_MAP } from '../data/recipes.js';
 import { CRAFTED_RESOURCES, RAW_RESOURCES, RAW_RESOURCE_MAP } from '../data/resources.js';
@@ -172,11 +173,14 @@ export function recalculatePlanetaryCapsAndMorale(state) {
 
     const moraleCap = 125 + buildingCount(state, 'amphitheatre');
     const mMin = 50 + (hasTrait(state, 'optimistic') ? getTraitVars(state, 'optimistic')[1] : 0);
+    const motivatedBoost =
+        (state.race?.motivated || 0) > 0 ? Math.ceil(state.race.motivated ** 0.4) : 0;
     const rawMorale =
         100 +
         seasonMods.seasonMorale +
         seasonMods.weatherMorale +
         traitMorale +
+        motivatedBoost +
         unemployedPenalty +
         entertainmentBonus +
         stress;
@@ -191,6 +195,7 @@ export function recalculatePlanetaryCapsAndMorale(state) {
         entertainment: entertainmentBonus,
         stress,
         traits: traitMorale,
+        motivated: motivatedBoost,
     };
 }
 
@@ -207,12 +212,37 @@ export function modPlanetaryRes(state, resId, delta) {
 }
 
 /**
+ * Returns true if the player can afford every positive entry in `costObj`.
+ */
+export function canAffordPlanetaryCost(state, costObj) {
+    if (!costObj) return true;
+    for (const [resId, amount] of Object.entries(costObj)) {
+        if (amount <= 0) continue;
+        if ((state?.resource?.[resId]?.amount ?? 0) < amount) return false;
+    }
+    return true;
+}
+
+/**
+ * Deducts every positive entry in `costObj` from `state.resource`.
+ */
+export function payPlanetaryCost(state, costObj) {
+    if (!costObj) return;
+    for (const [resId, amount] of Object.entries(costObj)) {
+        if (amount > 0) {
+            modPlanetaryRes(state, resId, -amount);
+        }
+    }
+}
+
+/**
  * Returns true if the player can manually gather `resId` in the current state.
  */
 export function isManualGatherAllowed(state, resId) {
-    if (!state?.race?.species || state.race.species === 'protoplasm') return false;
+    if (!isPlanetary(state)) return false;
     const def = RAW_RESOURCE_MAP[resId];
     if (!def || !def.manualGather) return false;
+    if (resId === 'Food' && hasTrait(state, 'fasting')) return false;
     if (resId === 'Lumber' && hasTrait(state, 'kindling_kindred')) return false;
     return Boolean(state.resource?.[resId]?.display);
 }
@@ -438,6 +468,23 @@ export function tickPlanetaryEconomyFast(state, dtSec = 0.25, rng = Math.random)
     const soldiers = civic.garrison?.workers ?? 0;
     const unemployed = civic.unemployed?.workers ?? 0;
     const hunters = civic.hunter?.workers ?? 0;
+    const weaponMult = Math.max(
+        1,
+        (tech.military ?? 0) >= 5 ? tech.military - 1 : (tech.military ?? 1)
+    );
+    if (hunters > 0 && hasTrait(state, 'carnivore')) {
+        const lodgeMult = 1 + buildingCount(state, 'lodge') / 20;
+        const hunterFoodRate =
+            workerScale(state, hunters, 'hunter') *
+            getJobTraitMultiplier(state, 'hunter') *
+            weaponMult *
+            2 *
+            lodgeMult *
+            prevHungerMult *
+            globalMult;
+        foodGenPerSec += hunterFoodRate;
+    }
+
     const halfRations = unemployed + workerScale(state, hunters, 'hunter');
     const effectiveEaters = Math.max(0, citizens + soldiers - halfRations * 0.5);
     const foodConsumePerSec = effectiveEaters * getCitizenFoodUpkeepPerSec(state);
@@ -478,6 +525,46 @@ export function tickPlanetaryEconomyFast(state, dtSec = 0.25, rng = Math.random)
     diff.Food += totalNetFoodPerSec;
 
     const hungerMult = getHungerMultiplier(state);
+
+    // 1b. Hunter Furs
+    if (hunters > 0 && resource.Furs?.display) {
+        let furRate =
+            workerScale(state, hunters, 'hunter') *
+            getJobTraitMultiplier(state, 'hunter') *
+            (weaponMult / 20);
+        if (city.biome === 'oceanic' || city.biome === 'tundra') {
+            furRate *= 1.5;
+        }
+        furRate *= hungerMult * globalMult;
+        modPlanetaryRes(state, 'Furs', furRate * dtSec);
+        diff.Furs += furRate;
+    }
+
+    // 1c. Tax & Banker Money
+    const bankers = civic.banker?.workers ?? 0;
+    if ((tech.currency ?? 0) >= 1 || bankers > 0) {
+        const activeCitizens = Math.max(0, citizens + soldiers - unemployed);
+        let incomeBase = highPopAdjust(state, activeCitizens) * 0.4;
+        if (hasTrait(state, 'greedy')) {
+            incomeBase *= 1 - getTraitVars(state, 'greedy')[0] / 100;
+        }
+        if (city.fed !== false && bankers > 0 && (tech.banking ?? 0) >= 2) {
+            let impact = workerScale(state, civic.banker?.impact ?? 0.1, 'banker');
+            if (hasTrait(state, 'truthful')) {
+                impact *= 1 - getTraitVars(state, 'truthful')[0] / 100;
+            }
+            if (hasTrait(state, 'high_pop')) {
+                impact = highPopAdjust(state, impact);
+            }
+            incomeBase *= 1 + bankers * impact;
+        }
+        const taxRate = civic.taxes?.tax_rate ?? 20;
+        const moneyRate = incomeBase * (taxRate / 20) * hungerMult * globalMult;
+        if (moneyRate > 0) {
+            modPlanetaryRes(state, 'Money', moneyRate * dtSec);
+            diff.Money += moneyRate;
+        }
+    }
 
     // 2. Lumberjack
     const lumberjacks = civic.lumberjack?.workers ?? 0;
@@ -602,22 +689,19 @@ export function tickPlanetaryEconomyFast(state, dtSec = 0.25, rng = Math.random)
     }
 
     // 7. Professor & Scientist (Knowledge) + Sundial base Knowledge
+    let knowledgeRate = 0;
     if ((tech.primitive ?? 0) >= 3 && resource.Knowledge?.display) {
-        const sundialRate = 1 * hungerMult * globalMult;
-        modPlanetaryRes(state, 'Knowledge', sundialRate * dtSec);
-        diff.Knowledge += sundialRate;
+        knowledgeRate += 1 * hungerMult * globalMult;
     }
     const professors = civic.professor?.workers ?? 0;
     if (professors > 0) {
         const profImpact = 0.5 + (hasTrait(state, 'studious') ? getTraitVars(state, 'studious')[0] : 0);
-        const profRate =
+        knowledgeRate +=
             professors *
             profImpact *
             getJobTraitMultiplier(state, 'professor') *
             hungerMult *
             globalMult;
-        modPlanetaryRes(state, 'Knowledge', profRate * dtSec);
-        diff.Knowledge += profRate;
     }
 
     const scientists = civic.scientist?.workers ?? 0;
@@ -626,15 +710,21 @@ export function tickPlanetaryEconomyFast(state, dtSec = 0.25, rng = Math.random)
             (tech.science ?? 0) >= 6 && buildingCount(state, 'wardenclyffe') > 0
                 ? 1 + professors * buildingCount(state, 'wardenclyffe') * 0.01
                 : 1;
-        const sciRate =
+        knowledgeRate +=
             scientists *
             1 *
             wardenBonus *
             getJobTraitMultiplier(state, 'scientist') *
             hungerMult *
             globalMult;
-        modPlanetaryRes(state, 'Knowledge', sciRate * dtSec);
-        diff.Knowledge += sciRate;
+    }
+
+    if ((state.race?.inspired || 0) > 0) {
+        knowledgeRate *= 2;
+    }
+    if (knowledgeRate > 0) {
+        modPlanetaryRes(state, 'Knowledge', knowledgeRate * dtSec);
+        diff.Knowledge += knowledgeRate;
     }
 
     // 8. Craftsman auto-crafting
