@@ -297,6 +297,66 @@ describe('Planetary Economy — fastLoop Production, Upkeep, Starvation & Auto-C
         tickPlanetaryEconomyFast(ent, 1);
         expect(ent.resource.Stone.amount).toBeCloseTo(5, 4); // 2 * 2.5 Amber/s
     });
+
+    it('produces Food and Furs from hunters for carnivore species with lodge scaling', () => {
+        const cath = makePlanetaryState('cath');
+        cath.race.carnivore = 1;
+        cath.resource.cath.max = 10;
+        cath.resource.cath.amount = 2;
+        cath.civic.hunter.workers = 2;
+        cath.city.lodge = { count: 2 }; // +10% food
+        cath.resource.Furs.display = true;
+
+        tickPlanetaryEconomyFast(cath, 1);
+
+        // 2 hunters * 2 (carnivore) * 1.1 (2 lodges) = 4.4 Food/s
+        // Food upkeep: (2 citizens - 2*0.5 halfRations) * 1 = 1 Food/s => net +3.4 Food/s
+        expect(cath.resource.Food.diff).toBeCloseTo(3.4, 4);
+        expect(cath.resource.Food.amount).toBeCloseTo(3.4, 4);
+
+        // Furs: 2 hunters / 20 = 0.1 Furs/s
+        expect(cath.resource.Furs.diff).toBeCloseTo(0.1, 4);
+        expect(cath.resource.Furs.amount).toBeCloseTo(0.1, 4);
+    });
+
+    it('produces Money from currency tax base and banker interest scaling', () => {
+        const human = makePlanetaryState('human');
+        human.tech.currency = 1;
+        human.tech.banking = 2;
+        human.city.fed = true;
+        human.resource.Food.amount = 100;
+        human.city.bank = { count: 2 };
+        human.resource.human.max = 10;
+        human.resource.human.amount = 5;
+        human.civic.banker.workers = 2;
+
+        tickPlanetaryEconomyFast(human, 1);
+
+        // Base: 5 working citizens * 0.4 = 2.0/s; banker multiplier: 1 + 2 * 0.1 = 1.2 => 2.4/s
+        expect(human.resource.Money.diff).toBeCloseTo(2.4, 4);
+        expect(human.resource.Money.amount).toBeCloseTo(2.4, 4);
+    });
+
+    it('applies 2x Knowledge multiplier when inspired and morale boost when motivated', () => {
+        const human = makePlanetaryState('human');
+        human.tech.primitive = 3;
+        human.resource.Knowledge.display = true;
+        human.civic.professor.workers = 1; // 0.5/s + sundial 1.0/s = 1.5/s
+        human.race.inspired = 300;
+
+        tickPlanetaryEconomyFast(human, 1);
+        expect(human.resource.Knowledge.diff).toBeCloseTo(3.0, 4);
+        expect(human.resource.Knowledge.amount).toBeCloseTo(3.0, 4);
+
+        human.city.calendar = { day: 10, year: 0, season: 0, weather: 2, temp: 1, wind: 0, moon: 0, orbit: 365 };
+        // year 0 spring (+0), sunny moderate calm (+2) => base 102 without motivated
+        recalculatePlanetaryCapsAndMorale(human);
+        const baselineMorale = human.city.morale.current;
+
+        human.race.motivated = 300; // ceil(300^0.4) = +10
+        recalculatePlanetaryCapsAndMorale(human);
+        expect(human.city.morale.current).toBe(baselineMorale + 10);
+    });
 });
 
 describe('Planetary Actions — Command Wrappers', () => {

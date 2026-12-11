@@ -1,6 +1,15 @@
 // Pure JS Planetary Random Event resolution system — zero DOM/canvas/Preact imports.
-import { appendLog } from '../core/state.js';
+import { appendLog, isPlanetary } from '../core/state.js';
 import { PLANETARY_EVENTS, PLANETARY_EVENT_ALIASES, PLANETARY_EVENT_MAP } from '../data/events.js';
+import { jobScale, modPlanetaryRes } from './planetaryEconomy.js';
+import { getTraitVars, hasTrait } from './traits.js';
+
+const EVENT_CTX = {
+    hasTrait,
+    getTraitVars,
+    jobScale,
+    modPlanetaryRes,
+};
 
 const DEFAULT_EVENT_TIMER_DAYS = 40;
 const EVENT_CUE_TTL_DAYS = 6;
@@ -23,7 +32,7 @@ function ensureEventsState(state) {
 
 function applyEvent(state, eventDef, rng) {
     const eventsState = ensureEventsState(state);
-    const result = eventDef.apply(state, rng) || {};
+    const result = eventDef.apply(state, rng, EVENT_CTX) || {};
     const logKey = result.logKey || eventDef.logKey;
     const vars = Array.isArray(result.vars) ? result.vars : [];
     const logType = result.logType || 'info';
@@ -51,12 +60,19 @@ function applyEvent(state, eventDef, rng) {
     return cue;
 }
 
+export function canTriggerPlanetaryEvent(state, eventId) {
+    const resolvedId = PLANETARY_EVENT_ALIASES[eventId] || eventId;
+    const eventDef = PLANETARY_EVENT_MAP[resolvedId];
+    if (!eventDef) return false;
+    return Boolean(eventDef.condition(state, EVENT_CTX));
+}
+
 /**
  * Triggers a specific canonical planetary event by ID (or alias).
  * Used by tests and Dev Mode `Trigger Event`.
  */
 export function triggerPlanetaryEventById(state, eventId, rng = Math.random) {
-    if (!state?.race?.species || state.race.species === 'protoplasm') {
+    if (!isPlanetary(state)) {
         return { ok: false, eventId, cue: null, reason: 'not_planetary' };
     }
     const resolvedId = PLANETARY_EVENT_ALIASES[eventId] || eventId;
@@ -73,9 +89,19 @@ export function triggerPlanetaryEventById(state, eventId, rng = Math.random) {
  * Advances planetary event cue TTL and random event timer on each `longLoop` day tick.
  */
 export function tickPlanetaryEvents(state, rng = Math.random) {
-    if (!state?.race?.species || state.race.species === 'protoplasm') {
+    if (!isPlanetary(state)) {
         return null;
     }
+
+    for (const buffKey of ['inspired', 'motivated']) {
+        if ((state.race?.[buffKey] || 0) > 0) {
+            state.race[buffKey] -= 1;
+            if (state.race[buffKey] <= 0) {
+                delete state.race[buffKey];
+            }
+        }
+    }
+
     const eventsState = ensureEventsState(state);
 
     if (eventsState.activeCue) {
@@ -90,7 +116,7 @@ export function tickPlanetaryEvents(state, rng = Math.random) {
         return null;
     }
 
-    const eligible = PLANETARY_EVENTS.filter((ev) => ev.condition(state));
+    const eligible = PLANETARY_EVENTS.filter((ev) => ev.condition(state, EVENT_CTX));
     eventsState.timer = DEFAULT_EVENT_TIMER_DAYS + Math.floor(rng() * (DEFAULT_EVENT_TIMER_DAYS + 1));
 
     if (eligible.length === 0) {

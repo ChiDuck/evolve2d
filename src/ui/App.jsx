@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { state as liveState, subscribeState } from '../core/state.js';
+import { isPlanetary as isPlanetaryState, state as liveState, subscribeState } from '../core/state.js';
 import { loc } from '../i18n/index.js';
 import { TopBar } from './TopBar.jsx';
 import { ResourceBar } from './ResourceBar.jsx';
@@ -11,6 +11,19 @@ import { ResearchPanel } from './ResearchPanel.jsx';
 import { LogPanel } from './LogPanel.jsx';
 import { SaveModal } from './SaveModal.jsx';
 import { DevModePanel } from './DevModePanel.jsx';
+
+export function formatInspectEventToast(cue, lang = 'en') {
+    if (!cue) return '';
+    if (typeof cue === 'string') return cue;
+    const vars = Array.isArray(cue.vars) ? cue.vars : [];
+    const logText = cue.logKey ? loc(cue.logKey, vars, lang) : '';
+    const titleText =
+        cue.titleKey && cue.titleKey !== cue.logKey && !cue.titleKey.startsWith('event_')
+            ? loc(cue.titleKey, null, lang)
+            : '';
+    if (titleText && logText) return `${titleText}: ${logText}`;
+    return logText || (cue.titleKey ? loc(cue.titleKey, vars, lang) : '');
+}
 
 export function App({ initialState = liveState, actions = {}, devMode = false, devActions = {} }) {
     const [, setTick] = useState(0);
@@ -42,7 +55,7 @@ export function App({ initialState = liveState, actions = {}, devMode = false, d
                 return;
             }
             const key = e.key.toLowerCase();
-            const planetary = Boolean(current.race?.species && current.race.species !== 'protoplasm');
+            const planetary = isPlanetaryState(current);
             if (!planetary && key === 'r') {
                 e.preventDefault();
                 actions.onGatherRna?.();
@@ -67,7 +80,7 @@ export function App({ initialState = liveState, actions = {}, devMode = false, d
     const current = initialState === liveState ? liveState : initialState;
     const lang = current.settings.lang;
     const mode = current.settings.dioramaMode;
-    const isPlanetary = Boolean(current.race?.species && current.race.species !== 'protoplasm');
+    const isPlanetary = isPlanetaryState(current);
 
     useEffect(() => {
         if (isPlanetary && activeTab === 'evolution') {
@@ -120,7 +133,7 @@ export function App({ initialState = liveState, actions = {}, devMode = false, d
                         onGatherRna={(count = 1) => actions.onGatherRna?.(count) || 0}
                         onFormDna={(count = 1) => actions.onFormDna?.(count) || 0}
                         onGatherResource={(resId, count = 1) => actions.onGatherResource?.(resId, count) || 0}
-                        onInspectEvent={(msg) => showToast(msg)}
+                        onInspectEvent={(cue) => showToast(formatInspectEventToast(cue, lang))}
                     />
                 </div>
 

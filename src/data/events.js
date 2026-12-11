@@ -1,6 +1,5 @@
-// Pure JS M1.1 Planetary Random Event definitions — zero DOM/canvas/Preact imports.
-import { jobScale, modPlanetaryRes } from '../systems/planetaryEconomy.js';
-import { getTraitVars, hasTrait } from '../systems/traits.js';
+// Pure JS M1.1 Planetary Random Event definitions — zero DOM/canvas/Preact or systems imports.
+// Runtime helpers (`{ hasTrait, getTraitVars, jobScale, modPlanetaryRes }`) are injected via `ctx`.
 
 const RUINS_RESOURCES = ['Iron', 'Copper', 'Steel', 'Cement'];
 const BRAWL_TOPICS = ['rations', 'territory', 'a dice game', 'firewood', 'water'];
@@ -30,7 +29,7 @@ function getCitizenCount(state) {
 /**
  * Removes up to `count` citizens and deducts matching worker slots starting from `d_job`.
  */
-function killCitizens(state, count) {
+function killCitizens(state, count, ctx) {
     const species = state?.race?.species;
     const popRes = species ? state?.resource?.[species] : null;
     if (!popRes || popRes.amount <= 0 || count <= 0) return 0;
@@ -41,7 +40,10 @@ function killCitizens(state, count) {
     const civic = state.civic;
     if (civic) {
         let toRemove = dead;
-        const defaultJob = civic.d_job || (hasTrait(state, 'carnivore') ? 'hunter' : 'unemployed');
+        const isCarnivore = ctx?.hasTrait
+            ? ctx.hasTrait(state, 'carnivore')
+            : Boolean(state?.race?.carnivore);
+        const defaultJob = civic.d_job || (isCarnivore ? 'hunter' : 'unemployed');
         const jobOrder = [
             defaultJob,
             ...Object.keys(civic).filter((k) => k !== defaultJob && k !== 'craftsman'),
@@ -95,17 +97,17 @@ export const PLANETARY_EVENTS = [
         visualType: 'fire',
         titleKey: 'event_fire',
         logKey: 'event_fire',
-        condition(state) {
-            if (hasTrait(state, 'kindling_kindred') || hasTrait(state, 'evil')) return false;
+        condition(state, ctx) {
+            if (ctx?.hasTrait(state, 'kindling_kindred') || ctx?.hasTrait(state, 'evil')) return false;
             if (state?.race?.genus === 'aquatic') return false;
             return Boolean(state?.resource?.Lumber?.display);
         },
-        apply(state, rng = Math.random) {
+        apply(state, rng = Math.random, ctx) {
             const current = state?.resource?.Lumber?.amount ?? 0;
             const maxLoss = Math.max(1, Math.round(current / 4));
             const loss = current > 0 ? Math.min(current, randInt(rng, 1, maxLoss)) : 0;
             if (loss > 0) {
-                modPlanetaryRes(state, 'Lumber', -loss);
+                ctx.modPlanetaryRes(state, 'Lumber', -loss);
             }
             return { logKey: 'event_fire', vars: [loss], logType: 'warning' };
         },
@@ -116,15 +118,15 @@ export const PLANETARY_EVENTS = [
         visualType: 'ruins',
         titleKey: 'event_ruins',
         logKey: 'event_ruins',
-        condition(state) {
-            return hasTrait(state, 'ancient_ruins') && Boolean(state?.resource?.Knowledge?.display);
+        condition(state, ctx) {
+            return Boolean(ctx?.hasTrait(state, 'ancient_ruins')) && Boolean(state?.resource?.Knowledge?.display);
         },
-        apply(state, rng = Math.random) {
+        apply(state, rng = Math.random, ctx) {
             for (const resId of RUINS_RESOURCES) {
                 const res = state?.resource?.[resId];
                 if (res?.display && res.max > 0) {
                     const gain = randInt(rng, 1, Math.max(1, Math.round(res.max / 4)));
-                    modPlanetaryRes(state, resId, gain);
+                    ctx.modPlanetaryRes(state, resId, gain);
                 }
             }
             return { logKey: 'event_ruins', vars: [], logType: 'info' };
@@ -159,26 +161,26 @@ export const PLANETARY_EVENTS = [
         visualType: 'brawl',
         titleKey: 'event_brawl_c',
         logKey: 'event_brawl_c',
-        condition(state) {
+        condition(state, ctx) {
             return (
                 (state?.tech?.primitive ?? 0) >= 1 &&
-                hasTrait(state, 'aggressive') &&
+                Boolean(ctx?.hasTrait(state, 'aggressive')) &&
                 getCitizenCount(state) > 0
             );
         },
-        apply(state, rng = Math.random) {
+        apply(state, rng = Math.random, ctx) {
             const topic = pickFrom(BRAWL_TOPICS, rng);
-            const aggVars = getTraitVars(state, 'aggressive');
+            const aggVars = ctx.getTraitVars(state, 'aggressive');
             const garrison = state?.civic?.garrison;
             if (garrison && garrison.workers > 0) {
-                const maxSoldiers = Math.max(1, jobScale(state, (aggVars[0] ?? 2) + 1));
+                const maxSoldiers = Math.max(1, ctx.jobScale(state, (aggVars[0] ?? 2) + 1));
                 const dead = Math.min(garrison.workers, randInt(rng, 1, maxSoldiers));
                 garrison.workers -= dead;
                 return { logKey: 'event_brawl_s', vars: [topic, dead], logType: 'warning' };
             }
             const citizens = getCitizenCount(state);
-            const maxCivilians = Math.max(1, jobScale(state, (aggVars[1] ?? aggVars[0] ?? 2) + 1));
-            const dead = citizens > 0 ? killCitizens(state, randInt(rng, 1, maxCivilians)) : 0;
+            const maxCivilians = Math.max(1, ctx.jobScale(state, (aggVars[1] ?? aggVars[0] ?? 2) + 1));
+            const dead = citizens > 0 ? killCitizens(state, randInt(rng, 1, maxCivilians), ctx) : 0;
             return { logKey: 'event_brawl_c', vars: [topic, dead], logType: 'warning' };
         },
     },
@@ -188,17 +190,17 @@ export const PLANETARY_EVENTS = [
         visualType: 'festival',
         titleKey: 'event_chicken',
         logKey: 'event_chicken',
-        condition(state) {
+        condition(state, ctx) {
             return (
                 (state?.tech?.primitive ?? 0) >= 1 &&
-                hasTrait(state, 'chicken') &&
+                Boolean(ctx?.hasTrait(state, 'chicken')) &&
                 getCitizenCount(state) > 0
             );
         },
-        apply(state, rng = Math.random) {
+        apply(state, rng = Math.random, ctx) {
             const predator = pickFrom(CHICKEN_PREDATORS, rng);
             const clue = pickFrom(CHICKEN_CLUES, rng);
-            const dead = killCitizens(state, 1);
+            const dead = killCitizens(state, 1, ctx);
             return { logKey: 'event_chicken', vars: [predator, dead, clue], logType: 'warning' };
         },
     },

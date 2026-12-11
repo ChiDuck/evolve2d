@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { renderToString } from 'preact-render-to-string';
-import { App } from '../src/ui/App.jsx';
+import { App, formatInspectEventToast } from '../src/ui/App.jsx';
 import { TopBar } from '../src/ui/TopBar.jsx';
 import { ResourceBar } from '../src/ui/ResourceBar.jsx';
 import { CityPanel } from '../src/ui/CityPanel.jsx';
@@ -113,5 +113,25 @@ describe('Preact UI Shell & Localization Rendering (Issue 06)', () => {
 
         const resVi = renderToString(<ResearchPanel state={s} />);
         expect(resVi).toContain('Gậy gỗ (Club)');
+    });
+
+    it('formats inspect-event cues into localized toast strings in EN and VI', () => {
+        expect(formatInspectEventToast('Custom notice', 'en')).toBe('Custom notice');
+
+        const fireCue = {
+            id: 'fire',
+            visualType: 'fire',
+            titleKey: 'event_fire',
+            logKey: 'event_fire',
+            vars: [25],
+        };
+        const enToast = formatInspectEventToast(fireCue, 'en');
+        expect(enToast).toContain('25');
+        expect(enToast).not.toContain('%0');
+        expect(enToast).not.toContain('[object Object]');
+
+        const viToast = formatInspectEventToast(fireCue, 'vi');
+        expect(viToast).toContain('25');
+        expect(viToast).not.toContain('%0');
     });
 });
