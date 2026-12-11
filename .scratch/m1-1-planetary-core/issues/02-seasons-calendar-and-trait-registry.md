@@ -1,6 +1,6 @@
 # 02 — Seasons, Calendar, and Trait Modifier Registry
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01
 
 ## Goal
@@ -17,3 +17,7 @@ Port canonical `seasons.js` calendar/weather cycles and build the canonical **Tr
 
 - Pure JS modules in `src/systems/` with zero DOM/canvas imports.
 - Parity tests confirm distinct economic rules for `Carnivore`, `Plant (Sappy)`, `Ent (Kindling Kindred)`, and `Humanoid`.
+
+## Comments
+
+- Merged `m1-1/issue-02` into `feat/m1-1-planetary-core` (`--no-ff`). Verified `npm run lint`, `npm test` (8 test files, 34 tests passed), and `npm run build` all pass.
