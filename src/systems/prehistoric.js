@@ -1,4 +1,5 @@
 // Pure headless Prehistoric simulation engine — zero DOM/canvas/Preact imports.
+import { initPlanetaryState } from '../core/state.js';
 import { PREHISTORIC_ACTIONS, PREHISTORIC_ACTION_MAP } from '../data/prehistoric.js';
 import { GENUS_DEF, getCombinedTraitsForSpecies, getSpeciesForGenus } from '../data/species.js';
 
@@ -203,8 +204,7 @@ export function executePrehistoricAction(state, actionId, rng = Math.random) {
         for (const traitId of traits) {
             state.race[traitId] = 1;
         }
-        state.resource.RNA.diff = 0;
-        state.resource.DNA.diff = 0;
+        initPlanetaryState(state);
         return { ok: true, sentience: true, genus: genusId, species: chosen.id, traits };
     }
 
