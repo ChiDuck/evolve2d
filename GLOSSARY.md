@@ -90,5 +90,9 @@ _Avoid_: Raider, Barbarian wave, Enemy spawn
 ### Visual Layer
 
 **Diorama**:
-The interactive two-dimensional scene depicting the active stage (such as the **Prehistoric** organism or the **Planetary** settlement) and accepting manual gathering interactions without imposing spatial limits on civilization growth.
+The interactive two-dimensional scene depicting the active stage (such as the **Prehistoric** organism or the **Planetary** settlement) and supporting active cluster gathering without imposing spatial limits on civilization growth.
 _Avoid_: Tile-grid map, Building placement grid
+
+**Pioneer**:
+The player-steered representative unit of the active **Species** on the **Planetary** **Diorama** that moves across the settlement landscape to harvest seasonal resource clusters.
+_Avoid_: Hero unit, Player avatar, Worker sprite

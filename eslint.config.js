@@ -22,7 +22,7 @@ const preactJsxPlugin = {
 };
 
 export default [
-    { ignores: ['dist/**', 'node_modules/**', 'legacy/**', '.ref/**', '.scratch/**'] },
+    { ignores: ['dist/**', 'node_modules/**', 'legacy/**', '.ref/**', '.scratch/**', '.worktrees/**'] },
     js.configs.recommended,
     {
         files: ['**/*.{js,jsx}'],

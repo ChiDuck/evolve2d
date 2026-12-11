@@ -1,3 +1,4 @@
 legacy/
 dist/
 node_modules/
+.worktrees/
