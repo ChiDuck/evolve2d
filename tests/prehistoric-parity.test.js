@@ -125,6 +125,13 @@ describe('Prehistoric 1:1 Canonical Parity (Issue 04)', () => {
             expect(s.race.genus).toBe(expectedGenus);
             expect(SPECIES_DEF[s.race.species].type).toBe(expectedGenus);
             expect(s.tech.evo).toBe(8);
+            expect(s.resource.RNA.display).toBe(false);
+            expect(s.resource.DNA.display).toBe(false);
+            expect(s.resource[s.race.species].display).toBe(true);
+            expect(s.resource.Food.max).toBe(250);
+            expect(s.city.morale.current).toBe(100);
+            expect(s.civic.d_job).toBe(s.race.carnivore ? 'hunter' : 'unemployed');
+            expect(s.events.timer).toBe(40);
 
             const expectedTraits = getCombinedTraitsForSpecies(s.race.species);
             expect(expectedTraits.length).toBeGreaterThanOrEqual(4);

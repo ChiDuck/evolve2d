@@ -1,5 +1,11 @@
 import LZString from 'lz-string';
-import { EVOLVE_REF_COMMIT, SCHEMA_VERSION, createFreshState } from './state.js';
+import {
+    EVOLVE_REF_COMMIT,
+    SCHEMA_VERSION,
+    createFreshState,
+    initPlanetaryState,
+    isPlanetary,
+} from './state.js';
 
 export const SAVE_KEY = 'evolve2d_canonical_v1';
 
@@ -16,16 +22,19 @@ export function migrateSave(parsed) {
     }
 
     const base = createFreshState(typeof parsed.stats.start === 'number' ? parsed.stats.start : Date.now());
+    const mergedResources = {
+        ...parsed.resource,
+        RNA: { ...base.resource.RNA, ...(isPlainObject(parsed.resource.RNA) ? parsed.resource.RNA : {}) },
+        DNA: { ...base.resource.DNA, ...(isPlainObject(parsed.resource.DNA) ? parsed.resource.DNA : {}) },
+    };
+
     const merged = {
         ...base,
         ...parsed,
         schemaVersion: SCHEMA_VERSION,
         evolveRefCommit: parsed.evolveRefCommit || EVOLVE_REF_COMMIT,
         settings: { ...base.settings, ...(isPlainObject(parsed.settings) ? parsed.settings : {}) },
-        resource: {
-            RNA: { ...base.resource.RNA, ...(isPlainObject(parsed.resource.RNA) ? parsed.resource.RNA : {}) },
-            DNA: { ...base.resource.DNA, ...(isPlainObject(parsed.resource.DNA) ? parsed.resource.DNA : {}) },
-        },
+        resource: mergedResources,
         evolution: isPlainObject(parsed.evolution) ? { ...parsed.evolution } : {},
         tech: isPlainObject(parsed.tech) ? { ...parsed.tech } : {},
         race: { ...base.race, ...parsed.race },
@@ -44,6 +53,10 @@ export function migrateSave(parsed) {
         },
         log: Array.isArray(parsed.log) ? parsed.log.slice(0, 60) : [],
     };
+
+    if (isPlanetary(merged)) {
+        initPlanetaryState(merged);
+    }
 
     return merged;
 }
