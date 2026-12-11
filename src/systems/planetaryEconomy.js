@@ -86,7 +86,9 @@ export function recalculatePlanetaryCapsAndMorale(state) {
         let cap = def.max;
 
         if (def.id === 'Money') {
-            const bankCap = buildingCount(state, 'bank') * (tech.banking >= 3 ? 4000 : 1500);
+            const bankPerBuilding =
+                (tech.banking ?? 0) >= 5 ? 9000 : (tech.banking ?? 0) >= 3 ? 4000 : 1800;
+            const bankCap = buildingCount(state, 'bank') * bankPerBuilding;
             const cottageCap = buildingCount(state, 'cottage') * (tech.home_safe ? 200 : 0);
             let moneyCap = cap + bankCap + cottageCap;
             if (hasTrait(state, 'paranoid')) moneyCap *= 1 - getTraitVars(state, 'paranoid')[0] / 100;
@@ -138,7 +140,7 @@ export function recalculatePlanetaryCapsAndMorale(state) {
     const buildingJobLinks = [
         ['miner', 'mine', 1],
         ['coal_miner', 'coal_mine', 1],
-        ['cement_worker', 'cement_plant', 1],
+        ['cement_worker', 'cement_plant', 2],
         ['entertainer', 'amphitheatre', 1],
         ['professor', 'university', 1],
         ['scientist', 'wardenclyffe', 2],
@@ -254,9 +256,10 @@ export function getCraftCost(state, recipeId, manual = true) {
 export function getCraftingRatio(state, recipeId) {
     const foundryCount = buildingCount(state, 'foundry');
     const foundryTech = state?.tech?.foundry ?? 0;
-    const perFoundry = foundryTech >= 2 ? 0.05 : 0.03;
+    const perFoundry = foundryTech >= 5 || foundryTech >= 2 ? 0.05 : 0.03;
+    const apprenticeBonus = foundryTech >= 3 ? 0.1 : 0;
     const globalMult = getGlobalProductionMultiplier(state);
-    return (1 + foundryCount * perFoundry) * (foundryCount > 0 ? globalMult : 1);
+    return (1 + foundryCount * perFoundry + apprenticeBonus) * (foundryCount > 0 ? globalMult : 1);
 }
 
 export function getGlobalProductionMultiplier(state) {
@@ -440,7 +443,22 @@ export function tickPlanetaryEconomyFast(state, dtSec = 0.25, rng = Math.random)
     const foodConsumePerSec = effectiveEaters * getCitizenFoodUpkeepPerSec(state);
 
     const netFoodPerSec = foodGenPerSec - foodConsumePerSec;
-    const foodDelta = netFoodPerSec * dtSec;
+    const compostCount = buildingCount(state, 'compost');
+    let compostFoodPerSec = 0;
+    if (compostCount > 0 && hasTrait(state, 'detritivore')) {
+        compostFoodPerSec =
+            compostCount *
+            (1.2 + 0.8 * (tech.compost ?? 0)) *
+            seasonMods.foodMultiplier *
+            prevHungerMult *
+            globalMult;
+        const compostLumberDrain = compostCount * 0.5;
+        modPlanetaryRes(state, 'Lumber', -(compostLumberDrain * dtSec));
+        diff.Lumber -= compostLumberDrain;
+    }
+
+    const totalNetFoodPerSec = netFoodPerSec + compostFoodPerSec;
+    const foodDelta = totalNetFoodPerSec * dtSec;
     if (foodDelta < 0 && (resource.Food?.amount ?? 0) + foodDelta < 0) {
         if (resource.Food) resource.Food.amount = 0;
         city.fed = false;
@@ -448,7 +466,7 @@ export function tickPlanetaryEconomyFast(state, dtSec = 0.25, rng = Math.random)
         let threshold = 1.25;
         if (hasTrait(state, 'slow_digestion')) threshold += getTraitVars(state, 'slow_digestion')[0];
         if (hasTrait(state, 'atrophy')) threshold -= getTraitVars(state, 'atrophy')[0];
-        if (citizens > 0 && foodGenPerSec < foodConsumePerSec / threshold && Math.floor(rng() * 10) === 0) {
+        if (citizens > 0 && foodGenPerSec + compostFoodPerSec < foodConsumePerSec / threshold && Math.floor(rng() * 10) === 0) {
             resource[species].amount = Math.max(0, citizens - 1);
             removeOneWorkerOnStarve(state);
             stats.starved = (stats.starved || 0) + 1;
@@ -457,7 +475,7 @@ export function tickPlanetaryEconomyFast(state, dtSec = 0.25, rng = Math.random)
         modPlanetaryRes(state, 'Food', foodDelta);
         city.fed = true;
     }
-    diff.Food += netFoodPerSec;
+    diff.Food += totalNetFoodPerSec;
 
     const hungerMult = getHungerMultiplier(state);
 
@@ -583,7 +601,12 @@ export function tickPlanetaryEconomyFast(state, dtSec = 0.25, rng = Math.random)
         }
     }
 
-    // 7. Professor & Scientist (Knowledge)
+    // 7. Professor & Scientist (Knowledge) + Sundial base Knowledge
+    if ((tech.primitive ?? 0) >= 3 && resource.Knowledge?.display) {
+        const sundialRate = 1 * hungerMult * globalMult;
+        modPlanetaryRes(state, 'Knowledge', sundialRate * dtSec);
+        diff.Knowledge += sundialRate;
+    }
     const professors = civic.professor?.workers ?? 0;
     if (professors > 0) {
         const profImpact = 0.5 + (hasTrait(state, 'studious') ? getTraitVars(state, 'studious')[0] : 0);
